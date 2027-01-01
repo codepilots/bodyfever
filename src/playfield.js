@@ -9,7 +9,7 @@ const skies=[
   ["#ea5166","#ffd066","#af3e76"],["#241951","#775def","#4430a2"]
 ];
 const palette={launch:3,press:2,inflate:1,dodge:0,smash:2,reel:1,freeze:3,balance:0,
-  beat:3,race:1,charge:0,stack:2,carry:1,twist:3,step:2,wave:1,boss:3};
+  beat:3,race:1,charge:0,stack:2,carry:1,twist:3,step:2,wave:1,kick:2,flamingo:1,eavesdrop:3,shove:0,boss:3};
 
 export function playfield(canvas,props){
   let c;
@@ -356,6 +356,50 @@ export function playfield(canvas,props){
         c.lineTo(width+12,400); c.closePath(); c.fillStyle="#2f8df0cc"; c.fill();
         prop(star,x,surface(x)-big*.34,big*.85,Math.cos(x*.03+t*2)*.3);
         for(let i=0;i<4;i++) dot(x-54+i*36,surface(x-54+i*36)+4,4,milk);
+        break;
+      }
+      case "kick": {
+        // Boot the story away, one side then the other.
+        const dir=count%2?-1:1;
+        if(kick>0){
+          const gone=1-kick, from=-dir;
+          prop(star,middle+from*(side*.6+gone*side),floor-big*.4-gone*170,big*.85,from*gone*8);
+        }
+        if(p<1) prop(star,middle+dir*side*.7,floor-big*.34,big*.85,0,1-kick);
+        else type("BOOTED!",middle,90,34,mint);
+        break;
+      }
+      case "flamingo": {
+        // Holding one foot up floats the story higher on the flood.
+        const x=middle+side, level=floor+24-p*120, surface=at=>level+Math.sin(at*.04+t*2)*7;
+        c.beginPath(); c.moveTo(0,400);
+        for(let i=0;i<=width+12;i+=12) c.lineTo(i,surface(i));
+        c.lineTo(width+12,400); c.closePath(); c.fillStyle="#2f8df099"; c.fill();
+        prop(star,x,surface(x)-big*.34,big*.85,Math.sin(t*2)*.15);
+        break;
+      }
+      case "eavesdrop": {
+        // A giant phone by the ear, and the gossip filling a speech bubble.
+        const phone=middle-side, x=middle+side, y=170, r=34+p*46;
+        local(phone,head.y+20,out.holding?-.5:Math.sin(t*18)*.12,()=>{
+          box(-16,-50,32,100,pink,16);
+          box(-30,-60,52,30,pink,14); box(-30,30,52,30,pink,14);
+        });
+        for(let i=1;i<=3;i++) if(p>(i-1)/3){
+          c.beginPath(); c.arc(phone+24,head.y+20,14+i*16,-.6,.6); c.strokeStyle=mint; c.lineWidth=5; c.stroke();
+        }
+        poly(milk,x-r*.6,y+r*.6,x-r*1.1,y+r*1.25,x-r*.1,y+r*.9);
+        dot(x,y,r,milk,5);
+        prop(star,x,y,r*1.3);
+        break;
+      }
+      case "shove": {
+        // A giant story in the way, pushed off stage one shove at a time.
+        const start=middle+side*.6, size=big*1.5;
+        const x=p<1?start+p*(width-size*.4-start):width+size;
+        prop(star,x,floor-size*.4,size,kick*.15);
+        if(kick>0) for(let i=0;i<3;i++) box(x-size*.75-kick*30,floor-size*.7+i*size*.25,34,6,milk,3,0);
+        if(p>=1) type("GONE!",middle+side,200,34,mint);
         break;
       }
     }

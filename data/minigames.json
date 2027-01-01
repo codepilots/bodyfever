@@ -14,5 +14,9 @@
   "carry": ["squat", "knee-bends", "mini-squats", "pull-up", "wide-pull-up", "calf-raises", "sideways-bend"],
   "twist": ["upper-body-twist", "sideways-bend", "neck-rotation"],
   "step": ["knee-lifts", "calf-raises"],
-  "wave": ["sideways-walking", "simple-grapevine"]
+  "wave": ["sideways-walking", "simple-grapevine"],
+  "kick": ["sideways-leg-lift"],
+  "flamingo": ["one-leg-stand"],
+  "eavesdrop": ["neck-stretch"],
+  "shove": ["wall-press-up"]
 }

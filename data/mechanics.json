@@ -94,5 +94,29 @@
     "icon": "🌊",
     "goal": "Ride the wave",
     "success": "Wipeout avoided!"
+  },
+  "kick": {
+    "label": "Kick",
+    "icon": "🥾",
+    "goal": "Boot it out",
+    "success": "What a boot!"
+  },
+  "flamingo": {
+    "label": "Flamingo",
+    "icon": "🦩",
+    "goal": "Stay above the flood",
+    "success": "High and dry!"
+  },
+  "eavesdrop": {
+    "label": "Listen",
+    "icon": "📞",
+    "goal": "Catch the gossip",
+    "success": "All ears!"
+  },
+  "shove": {
+    "label": "Shove",
+    "icon": "🫸",
+    "goal": "Push it off stage",
+    "success": "Out of the way!"
   }
 }

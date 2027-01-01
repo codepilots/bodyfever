@@ -39,7 +39,9 @@ const actions={
   "neck-rotation":"Look left, then right",
   "sideways-walking":"Shuffle side to side", "simple-grapevine":"Cross your feet, then step apart",
   "chest-stretch":"Open both arms wide and straighten them", "upper-back-stretch":"Hold hands together out front",
-  posture:"Stand tall"
+  posture:"Stand tall",
+  "sideways-leg-lift":"Kick each leg out to the side", "one-leg-stand":"Stand on one foot",
+  "neck-stretch":"Tip your ear to your shoulder", "wall-press-up":"Push both hands away from your chest"
 };
 export function instruction(game) {
   if(game.key==="dodge") return "Duck, hold for the flash, then stand up.";
@@ -85,6 +87,10 @@ const stories={
   twist:["Wring that story dry!", "Squeezed dry!", "Still soggy."],
   step:["Step up to the story!", "Reached the top!", "One step short."],
   wave:["Ride the wave to the top!", "Surf's up!", "Wiped out!"],
+  kick:["Boot that story out of here!", "Straight off the page!", "Fresh air kick!"],
+  flamingo:["Flamingo time! Keep the story dry!", "Dry as toast!", "Splashdown!"],
+  eavesdrop:["Tilt in and catch the gossip!", "You heard it first!", "The line went dead."],
+  shove:["Shove that giant story off stage!", "Cleared the desk!", "Still in the way."],
   boss:["Stop the headline machine!", "Gear stopped!", "The press rolls on!"]
 };
 

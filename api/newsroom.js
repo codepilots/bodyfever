@@ -33,6 +33,10 @@ const scenes={
   twist:"The prop is a soggy newspaper. The player twists their body to wring the story dry, drop by drop.",
   step:"The prop waits on a high shelf. The player climbs to it, lifting their knees or rising on tiptoe.",
   wave:"The prop rides a wave. The player shuffles side to side to surf it and keep it on the crest.",
+  kick:"The prop waits by the player's feet. Each sideways kick boots it across the room, left leg then right.",
+  flamingo:"The floor floods. The player stands on one foot, and the longer they hold it the higher the prop floats.",
+  eavesdrop:"A giant phone rings. The player tilts an ear to a shoulder and holds it while the prop appears in the speech bubble.",
+  shove:"The prop is giant and in the way. Each push of the arms shoves it further off stage. The player pushes the air, so no wall is needed.",
 };
 
 // What kinds of stories suit each template. Gemini uses these to map a topic to the
@@ -54,6 +58,10 @@ const hooks={
   twist:"wrapping up, endings, summaries, twisting the tale, squeezing, wringing, squeezing the last drop",
   step:"promotion, rising, climbing, stepping up, reaching the top, advancing, ladder",
   wave:"waves, trends, surfing, riding the wave, going with the flow, surf, tides",
+  kick:"football, kicking off, kick-off, clear-outs, getting the boot, goodbyes, leaving, launching a season",
+  flamingo:"birds, wildlife, zoos, water, floods of entries or orders, rising tides, standing out, standing alone",
+  eavesdrop:"rumours, announcements, calls, phones, radio, podcasts, signals, messages, secrets, being heard",
+  shove:"big things, giants, record sizes, moving, clearing, making room, pushing ahead, heavy loads",
 };
 
 const text=(description)=>({type:"string",description});
