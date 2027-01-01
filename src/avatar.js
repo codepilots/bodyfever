@@ -416,6 +416,16 @@ export async function createAvatar(canvas) {
     setPose(next) {
       targets = next;
     },
+    // Use the actual animated joints after camera framing and smoothing.
+    anchors() {
+      if (!current) return null;
+      const points = {};
+      for (const name of ["Head","pelvis","hand_l","hand_r","foot_l","foot_r","upperarm_l","upperarm_r"]) {
+        const v = current.bones[name].getWorldPosition(V()).project(camera);
+        points[name] = {x:(1+v.x)/2, y:(1-v.y)/2};
+      }
+      return points;
+    },
     render(dt) {
       if (!current) return;
       const step = Math.min(dt, 1 / 30);

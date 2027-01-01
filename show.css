@@ -3,64 +3,51 @@
 #daily:disabled { background:var(--line); color:var(--ink); cursor:default }
 #bulletin:not([hidden]) + #teaser,.on-air .hud,.on-air .direction { display:none }
 #bulletin b { color:var(--magenta); letter-spacing:.08em }
-/* The avatar canvas resizes its camera to the player lane. */
-.stage.on-air { container-type:size; aspect-ratio: 16/9 !important; height:min(54vw, 72vh, 620px); background:#191435 }
-.on-air #video,.on-air #overlay,.on-air #avatar { inset:0 0 auto auto; width:39%; height:80%; }
-.on-air #avatar { background:radial-gradient(ellipse 26% 5% at 50% 90%,#7260ce 0 96%,transparent 100%),linear-gradient(#262252,#5645ab 80%,#302765 80%) }
-.on-air .fix,.on-air .offer { display:none }
-#broadcast { position:absolute; inset:0; pointer-events:none; color:white; font:900 2cqw/1.1 system-ui,sans-serif }
-#scene { position:absolute; inset:0 39% 20% 0; border-right:.5cqw solid #15112d; background:#181332 }
-#strap,#mission,#prompt { display:flex; align-items:center; justify-content:space-between; gap:1cqw; padding:0 1.4cqw }
-#strap { height:16%; background:#181332; text-transform:uppercase }
-#number { background:var(--magenta); color:#180c30; transform:skew(-6deg); padding:.5cqw .9cqw; font-size:1.55cqw; white-space:nowrap }
-#game-name { font-size:2.55cqw; font-weight:1000; letter-spacing:-.04em; text-align:center }
-#clock { font-size:3.1cqw; color:var(--lime); font-variant-numeric:tabular-nums }
-#timebar { height:1.7%; background:var(--lime); transform-origin:left; transition:transform .1s linear }
-#field { display:block; width:100%; height:65% }
-#mission { height:14.3%; font-size:1.8cqw }
+#edition { margin-top:16px; padding:20px; background:#fff6dd; color:#171710; font-family:Georgia,serif }
+#edition h2 { margin:6px 0 12px; border-block:4px double; text-align:center; font-size:clamp(26px,6vw,60px) }
+#headline { text-transform:uppercase; font-size:24px }
+#scores { line-height:1.6; padding-left:22px; margin:0 }
+.move-controls[hidden], .on-air .fix, .on-air .offer, #field { display:none }
+body:has(.on-air) { overflow:hidden }
+.stage.on-air {
+  position:fixed; inset:0; z-index:1000; container-type:size;
+  height:100dvh; max-height:none; width:100%; aspect-ratio:auto !important;
+  border:0; border-radius:0; background:#191435;
+  --top:10%; --view:64%;
+}
+.on-air :is(#field,#avatar,#video,#overlay,#props) {
+  display:block; position:absolute; inset:var(--top) 0 auto;
+  width:100%; height:var(--view); background:transparent;
+}
+.on-air.avatar-on :is(#video,#overlay) { visibility:hidden }
+#broadcast { position:absolute; inset:0; color:white; pointer-events:none; font:900 2.6cqmin/1.1 system-ui,sans-serif }
+#show-controls { position:absolute; top:0; right:1.5%; height:var(--top); display:flex; gap:1cqw; align-items:center; pointer-events:auto; z-index:2 }
+#show-controls button { color:white; border:2px solid #ffffff77; padding:.5em .7em; border-radius:10px; font:800 max(13px,2.3cqmin) system-ui; background:#242041; cursor:pointer }
+#strap,#mission,#prompt { display:flex; align-items:center; gap:2cqw; padding:0 2cqw; position:absolute; width:100% }
+#strap { height:var(--top); text-transform:uppercase }
+#number { background:var(--magenta); color:#180c30; transform:skew(-6deg); padding:.35em .7em; white-space:nowrap }
+#game-name { font-size:4cqmin; font-weight:1000; letter-spacing:-.04em }
+#clock { font-size:5cqmin; color:var(--lime); font-variant-numeric:tabular-nums }
+#timebar { position:absolute; top:var(--top); width:100%; height:1%; background:var(--lime); transform-origin:left; transition:transform .1s linear }
+#mission { top:74%; height:8%; font-size:3.6cqmin; justify-content:space-between }
 #score { white-space:nowrap; font-weight:1000; color:var(--cyan) }
-#meter { display:block; width:100%; height:3%; appearance:none; accent-color:var(--cyan) }
+#meter { position:absolute; top:82%; width:100%; height:1.6%; appearance:none; accent-color:var(--cyan) }
 #meter::-webkit-progress-bar { background:#493f78 }
 #meter::-webkit-progress-value { background:var(--cyan); transition:width .12s }
-#prompt { position:absolute; bottom:0; height:20%; width:100%; justify-content:center; gap:3cqw; background:var(--lime); color:#17112a; text-transform:uppercase }
-#cue { font-size:min(6.3cqw,13cqh); font-weight:1000; letter-spacing:-.04em; text-align:center; line-height:.95 }
-#detail:not(:empty) { border-left:.35cqw solid; padding-left:2cqw; max-width:34%; font-size:2.2cqw }
+#prompt { bottom:0; height:16.4%; justify-content:center; gap:3cqw; background:var(--lime); color:#17112a; text-transform:uppercase }
+#cue { font-size:min(7cqw,10cqh); font-weight:1000; letter-spacing:-.04em; text-align:center; line-height:.95 }
+#detail:not(:empty) { border-left:.35cqw solid; padding-left:2cqw; max-width:39%; font-size:min(3cqw,4.4cqh) }
 [data-state="urgent"] #timebar { background:#ff5763 }
 [data-state="urgent"] #clock { color:#ff687a }
 [data-state="paused"] #prompt { background:#ffc733 }
 [data-state="win"] #prompt { background:var(--cyan) }
 [data-state="miss"] #prompt { background:#ff83af }
-[data-state="win"] #detail,[data-state="miss"] #detail { max-width:47% }
-#edition { margin-top:16px; padding:20px; background:#fff6dd; color:#171710; font-family:Georgia,serif }
-#edition h2 { margin:6px 0 12px; border-block:4px double; text-align:center; font-size:clamp(26px,6vw,60px) }
-#headline { text-transform:uppercase; font-size:24px }
-#scores { line-height:1.6; padding-left:22px; margin:0 }
-@media(max-width:600px){
-  #newsbar { flex-wrap:wrap; gap:6px }
-  .stage.on-air { height:min(104vw,65vh) }
-  .on-air #avatar,.on-air #video,.on-air #overlay { width:100%; top:42%; height:40% }
-  #scene { inset:0 0 58%; border:0 }
-  #mission,#number { font-size:3cqw }
-  #game-name,#clock { font-size:4.5cqw }
-  #prompt { height:18% }
-  #detail:not(:empty) { font-size:3.6cqw }
-  #cue { font-size:7cqw }
+@container (aspect-ratio < 1.2) {
+  #strap { align-items:end; padding-bottom:1cqh; justify-content:space-between }
+  #show-controls { height:5% }
+  #prompt { flex-direction:column; gap:1cqh }
+  #cue { font-size:9cqw }
+  #detail:not(:empty) { border:none; max-width:100%; font-size:4.3cqw; text-align:center }
+  #mission { font-size:4.3cqw }
 }
-.move-controls[hidden] { display:none }
-#scene[hidden] + #prompt::before {
-  content:"BF NEWS";
-  position:absolute;
-  bottom:238%;
-  left:7%;
-  width:45%;
-  font:italic 1000 7cqw/1.2 system-ui;
-  letter-spacing:-.06em;
-  color:white;
-  text-align:center;
-  background:var(--magenta);
-  box-shadow:.75cqw .75cqw var(--cyan);
-  transform:rotate(-6deg);
-}
-@media(max-width:600px){
-  #scene[hidden] + #prompt::before { bottom:315%; left:25% }
-}
+@media(max-width:600px){ #newsbar { flex-wrap:wrap; gap:6px } }

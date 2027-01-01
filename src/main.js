@@ -1,4 +1,4 @@
-import { broadcast } from "./show.js";
+import { broadcast, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
 
@@ -381,10 +381,31 @@ function setGateStatus(text) {
   els.gateStatus.textContent = text;
 }
 
+let trackedPoints;
+// Match object-fit:contain and the camera mirror while the model loads.
+function cameraAnchors() {
+  if (!trackedPoints) return null;
+  const {clientWidth:w,clientHeight:h,videoWidth,videoHeight}=els.video;
+  if (!w || !h || !videoWidth || !videoHeight) return null;
+  const scale=Math.min(w/videoWidth,h/videoHeight);
+  const mirror=els.stage.classList.contains("rear")?1:-1;
+  function point(i){
+    const {x,y}=trackedPoints[i];
+    return {x:.5+mirror*(x-.5)*videoWidth*scale/w,y:.5+(y-.5)*videoHeight*scale/h};
+  }
+  const left=point(23),right=point(24);
+  return {Head:point(0),pelvis:{x:(left.x+right.x)/2,y:(left.y+right.y)/2},
+    hand_l:point(15),hand_r:point(16),foot_l:point(27),foot_r:point(28),
+    upperarm_l:point(11),upperarm_r:point(12)};
+}
+
 function loop() {
   rafId = requestAnimationFrame(loop);
   const now = performance.now();
   if (els.stage.classList.contains("avatar-on")) avatar.render((now - lastTick) / 1000);
+  if (els.stage.classList.contains("on-air")) {
+    renderShow(els.stage.classList.contains("avatar-on") ? avatar.anchors() : cameraAnchors(), now);
+  }
   lastTick = now;
   const video = els.video;
   const canvas = els.canvas;
@@ -418,6 +439,7 @@ function loop() {
     const screen = landmarks.map((l) => ({ ...l, x: l.x * aspect }));
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
+  trackedPoints=landmarks;
   const round = broadcast(pose, performance.now());
   if (els.stage.classList.contains("on-air")) {
     updateView(landmarks, result.worldLandmarks?.[0], Boolean(landmarks) && (round?.visible ?? true));

@@ -6,12 +6,26 @@ import {createRound} from "./round.js";
 const el=id=>document.getElementById(id);
 const stage=el("stage"), button=el("daily"), strip=el("bulletin"), panel=el("broadcast");
 const text=(id,value)=>{if(el(id).textContent!==value) el(id).textContent=value;};
-const draw=playfield(el("field"));
+const draw=playfield(el("field"),el("props"));
+let frame;
+export function renderShow(anchors,now){
+  if(!frame) return;
+  const {game,s,out,end}=frame;
+  draw(game,s,out,anchors,s.done ? (now-end)/1000 : 0);
+}
+
+el("exit-show").onclick=()=>button.click();
+document.addEventListener("keydown",event=>{
+  if(playing && event.key==="Escape") button.click();
+});
 const results=[];
 let show,queue,game,detector,advance,waiting,request,playing=false;
 
 function controls(active){
   playing=active;
+  frame=null;
+  if(active) stage.requestFullscreen?.().catch(()=>{});
+  else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
   stage.classList.toggle("on-air",active);
   panel.hidden=!active;
   el("move-select").closest(".move-controls").hidden=active;
@@ -103,7 +117,7 @@ function paper(){
 }
 
 function animate(s,out){
-  draw(game,s,out);
+  frame={game,s,out,end:performance.now()};
   const value=s.progress*game.target;
   text("score",Math.floor(value+0.00001)+" / "+game.target+" "+el("score").dataset.unit);
   el("meter").value=s.progress;
@@ -143,16 +157,6 @@ export function broadcast(pose,now){
     text("detail",s.won?game.success:game.failure);
     text("ticker",game.title+" • "+(s.won?game.success:game.failure));
     waiting=now+1800;
-    const finished=game;
-    // Keep the victory burst moving during the break without advancing scoring.
-    if(s.won && !matchMedia("(prefers-reduced-motion: reduce)").matches){
-      const celebrate=time=>{
-        if(!playing || game || !queue || time>=waiting) return;
-        draw(finished,{...s,elapsed:s.elapsed+Math.max(0,time-now)/1000},out);
-        requestAnimationFrame(celebrate);
-      };
-      requestAnimationFrame(celebrate);
-    }
     game=null;
   }
   return out;
