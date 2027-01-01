@@ -5,7 +5,7 @@ const framing=["Step into view","Step back","Stand still"];
 
 // The same short words drive both the banner and the voice.
 const stepsByMove={
-  "march-on-the-spot":["Lift {side}","Drop"],
+  "march-on-the-spot":["Lift {side}","Drop {side}"],
   "upper-back-stretch":["Hug a ball"],
   "wide-pull-up":["Reach wide","Pull down"],
   "pull-up":["Reach up","Pull down"],

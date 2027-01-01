@@ -113,7 +113,8 @@ export function createMoveDetector(move) {
 
     let anyVisible = false;
     let counted = false;
-    for (const side of sides) {
+    const activeSides = move.alternate ? [nextSide] : sides;
+    for (const side of activeSides) {
       const track = tracks[side];
       const { visible, value } = attempt(pose, () => move.steps[track.step](pose, delta, side));
       anyVisible ||= visible;

@@ -6,6 +6,7 @@
 // `follow: true` smooths them and keeps re-learning the relaxed (highest) value,
 // for movements too small to trust a single starting measurement.
 // `sides: true` runs the move separately for the left (0) and right (1) side.
+// `alternate: true` requires the prompted side to finish before switching.
 // `rough: true` marks moves a single webcam can only approximate.
 //
 // Hints are our own short game prompts, not NHS instructions.
@@ -133,7 +134,7 @@ export const MOVES = {
   ),
 
   // Warm-up
-  "march-on-the-spot": kneeRaise("March!", 0.2, { target: 10 }),
+  "march-on-the-spot": kneeRaise("March!", 0.2, { target: 10, alternate: true }),
   "heel-digs": reps(
     "Dig those heels!",
     [
@@ -229,7 +230,7 @@ const SAY = {
   "upper-body-twist": ["TWIST {side}", "FACE FRONT"],
   "hip-marching": ["{side} KNEE UP", "{side} FOOT DOWN"],
   "ankle-stretch": ["LEG OUT, POINT TOES"],
-  "march-on-the-spot": ["{side} KNEE UP", "{side} FOOT DOWN"],
+  "march-on-the-spot": ["LIFT {side}", "DROP {side}"],
   "heel-digs": ["{side} HEEL FORWARD", "{side} FOOT BACK"],
   "knee-lifts": ["{side} KNEE UP", "{side} FOOT DOWN"],
   "shoulder-rolls": ["SHOULDERS UP", "SHOULDERS DOWN"],

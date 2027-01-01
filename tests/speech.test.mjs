@@ -62,6 +62,9 @@ test("each round weaves the source into the exercise and has approved speech for
   ]}}));
   const {narration,cues}=await narrate(show);
   assert.match(narration[0].text,/Steps, British dance-pop group.*join the band.*march on the spot/i);
+  for(const text of ["Lift left","Drop left","Lift right","Drop right","Hold"]){
+    assert.ok(cues.some(c=>c.text===text && c.id===clipId(text)),text);
+  }
   for(const line of narration){
     assert.ok(line.text.includes(line.challenge));
     assert.equal(line.id,clipId(line.text));

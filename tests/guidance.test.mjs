@@ -63,13 +63,16 @@ test("marching calls the first lift, holds only for timing, and switches sides",
   assert.equal(guide(idle,active(0),true,0).say,"Lift left");
   assert.equal(guide(kneeUp,{...active(.4),phase:.2,green:false},true,400).say,"Hold");
   assert.equal(guide(kneeUp,{...active(.5),phase:.25,green:false},true,500).say,undefined);
-  assert.equal(guide(kneeUp,{...active(.8),phase:.4,green:true},true,800).say,"Drop");
+  assert.equal(guide(kneeUp,{...active(.8),phase:.4,green:true},true,800).say,"Drop left");
   assert.equal(guide({...idle,side:1,counted:true},active(1.2),true,1200).say,"Lift right");
   assert.equal(guide({...kneeUp,side:1},{...active(1.9),phase:.95,green:true},true,1900).say,"Hold");
+  assert.equal(guide({...kneeUp,side:1},{...active(2.8),phase:.5,green:true},true,2800).say,"Drop right");
   for(const key of ["race","boss"]){
     const free=createGuide({...game,key});
     assert.equal(free(idle,active(0),true,0).say,"Lift left");
-    assert.equal(free(kneeUp,active(.4),true,400).say,"Drop");
+    assert.equal(free(kneeUp,active(.4),true,400).say,"Drop left");
+    assert.equal(free({...idle,side:1},active(.8),true,800).say,"Lift right");
+    assert.equal(free({...kneeUp,side:1},active(1.2),true,1200).say,"Drop right");
   }
 });
 
@@ -92,4 +95,29 @@ test("every playable combination announces its exercise and calls each step from
       }
     }
   }
+});
+
+test("marching detector waits for the prompted leg and confirms both drops",()=>{
+  const game={move:"march-on-the-spot",key:"race"};
+  const guide=createGuide(game);
+  const detector=createMoveDetector(MOVES[game.move]);
+  let now=0;
+  const tick=(left,right)=>{
+    const out=detector.update({
+      missing:new Set(),p:(name,side)=>({y:side?right:left}),torso:()=>1
+    },now+=100);
+    return {out,cue:guide(out,{...active(now/1000),ready:out.visible&&!out.calibrating},true,now).cue};
+  };
+  const pair=(left,right)=>{tick(left,right);return tick(left,right);};
+  for(let i=0;i<5;i++) tick(.7,.7);
+  assert.equal(pair(.7,.3).cue,"Lift left");
+  assert.equal(pair(.3,.7).cue,"Drop left");
+  const first=pair(.7,.7);
+  assert.equal(first.out.progress,1);
+  assert.equal(first.cue,"Lift right");
+  assert.equal(pair(.3,.7).cue,"Lift right");
+  assert.equal(pair(.7,.3).cue,"Drop right");
+  const second=pair(.7,.7);
+  assert.equal(second.out.progress,2);
+  assert.equal(second.cue,"Lift left");
 });
