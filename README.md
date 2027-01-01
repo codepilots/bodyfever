@@ -35,6 +35,8 @@ npm start          # python3 -m http.server 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
+npm run deploy:tailnet      # same server, shared with your own Tailscale devices on port 8446
+npm run deploy:tailnet:off  # stop sharing
 ```
 
 What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → squat rep counter (hip–knee–ankle angle, hysteresis, visibility gate) → HUD with rep count and live knee angle.
