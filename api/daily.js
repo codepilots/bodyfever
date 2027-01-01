@@ -1,3 +1,4 @@
+import {punchUp} from "./writer.js";
 import {newsFeed} from "../src/news-feeds.js";
 import {selectTopics} from "./news-feeds.js";
 import {directions} from "../src/guidance.js";
@@ -68,7 +69,7 @@ function local(day,library) {
   });
 }
 
-export async function programme(day,key,{library,log,options,past=[],feed:requestedFeed}={}) {
+export async function programme(day,key,{library,log,options,past=[],punch=punchUp,feed:requestedFeed}={}) {
   const feed=newsFeed(requestedFeed);
   library ??= await openLibrary();
   const spare=(games,count)=>fillers(past,{day,feed,games,count});
@@ -91,11 +92,17 @@ export async function programme(day,key,{library,log,options,past=[],feed:reques
     rows.push(...local(day,library).filter(g=>!rows.some(r=>r.key===g.key || r.move===g.move)).slice(0,5-rows.length));
     if(rows.length<5) rows=null;
   }
-  const games=(rows ?? local(day,library)).map((game,i)=>({...game,goal:rules[game.key].goal,seconds:13-i,
+  let games=(rows ?? local(day,library)).map((game,i)=>({...game,goal:rules[game.key].goal,seconds:13-i,
     prop:picture(game.prop),backdrop:picture(game.backdrop)}));
   const press=library.search("backdrop","printing newspaper press",1)[0];
   // Saving each story's wording means a replay can use the same recorded speech.
   const summaries=live?await summarise(games,true):[];
+  // Games from past shows keep the jokes they were written with.
+  if(live){
+    const fresh=games.filter(g=>!g.big), told=summaries.filter((_,i)=>!games[i].big);
+    const funnier=await punch(fresh,told,{key,library,log});
+    games=games.map(g=>fresh.includes(g)?funnier[fresh.indexOf(g)]:g);
+  }
   return {version:2,day,feed,live,games:games.map((game,i)=>live?{...game,summary:summaries[i]}:game),...(press && {press:picture(press)})};
 }
 

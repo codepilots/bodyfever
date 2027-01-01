@@ -1,15 +1,15 @@
 // One small client for Gemini's generateContent endpoint.
-const models=["gemini-3.5-flash-lite","gemini-3.1-flash-lite"];
+const usual=["gemini-3.5-flash-lite","gemini-3.1-flash-lite"];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /** Returns the model's content. Busy replies are retried, then the next model is tried. */
-export async function ask(key,body,{signal,pause=1500}={}) {
+export async function ask(key,body,{signal,pause=1500,models=usual,timeout=30000}={}) {
   for(let attempt=0;attempt<5;attempt++){
     const model=models[attempt<3?0:1];
     let status=0;
     try {
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
-        method:"POST",signal:AbortSignal.any([AbortSignal.timeout(30000),...(signal?[signal]:[])]),
+        method:"POST",signal:AbortSignal.any([AbortSignal.timeout(timeout),...(signal?[signal]:[])]),
         headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify(body)});
       status=response.status;
       if(response.ok){

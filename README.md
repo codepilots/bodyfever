@@ -68,9 +68,15 @@ Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs th
 3. If nothing in the art library fits, `draw_art` asks Gemini to draw it as a short list of flat shapes in the house style (`api/style.js`). The director is shown a picture of the result and can ask for another.
 4. Every tool checks its input, and refusals go back to the director to fix. Model output is only ever data and is never executed.
 
+After the loop, `api/writer.js` makes one short call to a stronger model (`gemini-4-neon`, with `gemini-helium` as backup). It gets the finished games and their news summaries, and returns a win and a miss punchline, the full-screen ending for each, a comic-book sound for every rep and a surprise object that completes the joke. `gemini-helium` draws those objects in the same flat-shape format. Every line is checked for length and unsuitable words. If the call fails, the director's own lines are used. This happens once per saved show.
+
 The art library is `data/library.json` (shipped, drawn by Gemini and checked by eye) plus new drawings from published shows in the ignored `.cache/library/`. Shows are saved per UTC day and selected news feed, and the local server prepares the default mixed edition before anyone asks. No camera data is sent. Without a key, or if the loop fails, the game plays a labelled local edition with shipped art.
 
 Saved shows stay in `.cache/` and are reused. When a feed has fewer than five suitable stories, Gemini makes games for the stories there are, and games from previous days fill the gaps with their own art. They are introduced as "From our archive". `GET /api/shows` lists the previous shows, and `GET /api/daily?day=YYYY-MM-DD&feed=…` (with the same `day` on `/api/speech`) serves one again. Past shows only build up on a host with a persistent disk.
+
+### Highlight reel
+
+`src/reel.js` films the last moments of each round and the player's reaction, then cuts a 9:16 video in the browser with the headline, the punchline and the score. It shows the avatar unless the player chooses their camera picture in Settings, where it can also be turned off. Nothing is uploaded. On phones the post buttons open the share sheet with the video attached. On computers they save the video, copy a caption and open X, Instagram, YouTube or TikTok, because websites cannot attach a video to a post there.
 
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 
