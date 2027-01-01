@@ -80,6 +80,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 
 - **What:** Short, AI-generated cartoon and foley effects in `assets/sounds/`, created for Bodyfever on 2027-01-01. Trimmed, level-adjusted and encoded as MP3 for fast browser playback.
 - **Role:** Gemini searches the fixed library in `data/sounds.js` by object, subject or movement, and selects effects for game actions, news reveals and endings. No audio generator is called at runtime for these effects.
+- Four additional original arcade reward effects accompany timed movement streaks and round wins.
 
 ### Quaternius — Universal Base Characters (Standard)
 

@@ -1,6 +1,6 @@
 // Recorded cartoon effects, with the original oscillators as a network/audio fallback.
 import {audioOut,audioContext} from "./narrator.js";
-import {hitSound,storySound,endingSound} from "../data/sounds.js";
+import {ARCADE_SOUNDS,hitSound,storySound,endingSound} from "../data/sounds.js";
 import {plan} from "./spectacle.js";
 
 const loaded=new WeakMap();
@@ -10,7 +10,7 @@ export async function preloadEffects(context=audioContext(),games=[]){
   if(!context) return;
   let clips=loaded.get(context);
   if(!clips){ clips=new Map(); loaded.set(context,clips); }
-  const needed=new Set(["newsflash"]);
+  const needed=new Set(["newsflash",...ARCADE_SOUNDS]);
   for(const game of games){
     const [,win,miss]=plan(game);
     [hitSound(game),storySound(game),endingSound(win,true,game),endingSound(miss,false,game)].forEach(id=>needed.add(id));
@@ -30,13 +30,13 @@ export async function preloadEffects(context=audioContext(),games=[]){
   }));
 }
 
-function sample({context,to,wait},id,rate=1){
+function sample({context,to,wait},id,rate=1,gain=.46){
   const buffer=loaded.get(context)?.get(id);
   if(!buffer || typeof buffer.then==="function") return false;
   const source=context.createBufferSource(), level=context.createGain();
   source.buffer=buffer;
   source.playbackRate.value=rate;
-  level.gain.value=.46;
+  level.gain.value=gain;
   source.connect(level); level.connect(to);
   source.start(context.currentTime+wait);
   return true;
@@ -46,8 +46,8 @@ const LOUD=.3; // quieter than the host
 let noiseBuffer;
 
 /** A note that slides from one pitch to another. */
-function note({context,to},at,from,until,length,{type="square",gain=1,wobble=0,rate=6}={}){
-  const o=context.createOscillator(), g=context.createGain(), t=context.currentTime+at;
+function note({context,to,wait},at,from,until,length,{type="square",gain=1,wobble=0,rate=6}={}){
+  const o=context.createOscillator(), g=context.createGain(), t=context.currentTime+wait+at;
   o.type=type;
   o.frequency.setValueAtTime(from,t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20,until),t+length);
@@ -63,13 +63,13 @@ function note({context,to},at,from,until,length,{type="square",gain=1,wobble=0,r
   o.connect(g); g.connect(to); o.start(t); o.stop(t+length+.02);
 }
 /** A burst of filtered noise: cymbals, splats, whooshes. */
-function hiss({context,to},at,length,from,until,{gain=1,type="bandpass",q=.8}={}){
+function hiss({context,to,wait},at,length,from,until,{gain=1,type="bandpass",q=.8}={}){
   if(noiseBuffer?.sampleRate!==context.sampleRate){
     noiseBuffer=context.createBuffer(1,context.sampleRate,context.sampleRate);
     const data=noiseBuffer.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
   }
-  const s=context.createBufferSource(), f=context.createBiquadFilter(), g=context.createGain(), t=context.currentTime+at;
+  const s=context.createBufferSource(), f=context.createBiquadFilter(), g=context.createGain(), t=context.currentTime+wait+at;
   s.buffer=noiseBuffer; s.loop=true;
   f.type=type; f.Q.value=q;
   f.frequency.setValueAtTime(from,t); f.frequency.exponentialRampToValueAtTime(until,t+length);
@@ -107,12 +107,33 @@ export const playTitle=(out,wait,game)=>safely(a=>{
   if(sample(a,storySound(game)) || sample(a,"newsflash")) return;
   hiss(a,0,.3,300,3000); thump(a,.3,2); crash(a,.3);
 },out,wait);
+/** A successful beat adds a bright arcade reward; consecutive beats climb in pitch and intensity. */
+export const playGroove=(streak,out,wait)=>safely(a=>{
+  if(streak<1) return;
+  const level=Math.min(5,streak), gain=.28+level*.035;
+  const combo=level>=3;
+  if(sample(a,combo?"arcade-combo":"arcade-hit",up**(combo?level:(level-1)*2),gain)) return;
+  if(combo && sample(a,"arcade-hit",up**((level-1)*2),gain)) return;
+  const f=784*up**(Math.min(4,streak-1)*2);
+  [1,up**4,up**7,2].forEach((x,i)=>note(a,i*.045,f*x,f*x,i===3?.28:.07,{type:"triangle",gain:.8}));
+},out,wait);
 /** Each rep sounds higher than the one before. */
 export const playHit=(number,out,wait,game)=>safely(a=>{
   if(sample(a,hitSound(game),1+Math.min(5,Math.max(0,number-1))*.045)) return;
   const f=330*up**(Math.min(12,number)*2); thump(a,0,2); note(a,0,f,f*2,.13,{gain:.7}); hiss(a,0,.16,5000,1500,{gain:.7});
 },out,wait);
 export const playEnding=(name,won,out,wait,game)=>safely(a=>{
-  if(sample(a,endingSound(name,won,game))) return;
-  ENDINGS[name]?.(a); won?fanfare(a,.72):trombone(a,1);
+  const victory=won && game;
+  const themed=sample(a,endingSound(name,won,game),1,victory ? .28 : .46);
+  if(!themed) ENDINGS[name]?.(a);
+  if(victory){
+    // Count every on-beat rep in the round, including the one that won it.
+    const beats=Math.min(5,Math.max(0,game.onBeat??0));
+    const perfect=beats>=2 && beats>=game.target;
+    const reward={...a,wait:a.wait+.06};
+    const gain=.36+beats*.035;
+    if(perfect && sample(reward,"arcade-perfect",1,gain)) return;
+    if(sample(reward,"arcade-win",up**(beats/2),gain)) return;
+    fanfare(a,.35);
+  } else if(!themed) won?fanfare(a,.72):trombone(a,1);
 },out,wait);

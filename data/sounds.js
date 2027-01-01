@@ -47,7 +47,11 @@ export const SOUND_LIBRARY={
   cooking:"Frying pan sizzle",
   popcorn:"Rapid popcorn pops",
   bubble:"Watery bubble popping",
-  suction:"Suction cup popping off a surface"
+  suction:"Suction cup popping off a surface",
+  "arcade-hit":"Bright rising arcade beat reward",
+  "arcade-combo":"Ascending arcade combo starburst",
+  "arcade-win":"Arcade round-clear victory flourish",
+  "arcade-perfect":"Maximum-combo arcade jackpot flourish"
 };
 
 // Tags let the director discover sounds even when it searches for a headline's
@@ -74,13 +78,17 @@ export const SOUND_TAGS={
   wind:"weather climate nature air storm leaves", glass:"everyday object glass dishes dining", door:"everyday object house building opening closing",
   bell:"everyday object school shop service announcement", drum:"music rhythm percussion comedy performance",
   cooking:"food cooking kitchen restaurant frying", popcorn:"food cinema movie film snack cooking",
-  bubble:"water bubbles science soap underwater", suction:"movement pull suction vacuum grip toy"
+  bubble:"water bubbles science soap underwater", suction:"movement pull suction vacuum grip toy",
+  "arcade-hit":"arcade reward rhythm beat score", "arcade-combo":"arcade reward combo streak beat",
+  "arcade-win":"arcade victory round clear reward", "arcade-perfect":"arcade victory jackpot perfect combo reward"
 };
 
-const presentationOnly=["celebrate","tumble","newsflash"];
+// These feedback sounds belong to the rhythm judge, independent of the story.
+export const ARCADE_SOUNDS=["arcade-hit","arcade-combo","arcade-win","arcade-perfect"];
+const presentationOnly=["celebrate","tumble","newsflash",...ARCADE_SOUNDS];
 const storyOnly=["goal","rain","cooking"];
 export const HIT_SOUNDS=Object.keys(SOUND_LIBRARY).filter(id=>!presentationOnly.includes(id) && !storyOnly.includes(id));
-export const STORY_SOUNDS=Object.keys(SOUND_LIBRARY).filter(id=>!["celebrate","tumble"].includes(id));
+export const STORY_SOUNDS=Object.keys(SOUND_LIBRARY).filter(id=>!["celebrate","tumble",...ARCADE_SOUNDS].includes(id));
 
 // First choice is the default for local editions, old shows and the boss.
 export const TEMPLATE_SOUNDS={

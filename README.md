@@ -82,6 +82,8 @@ Saved shows stay in `.cache/` and are reused. When a feed has fewer than five su
 
 The original cartoon sound effects in `assets/sounds/` were generated with OpenAI Sound for Bodyfever. The shared library in `data/sounds.js` describes each clip, tags it by subject and lists recommended effects for each game template and ending. Gemini's director can call `search_sounds` to discover effects for movements, sports, news, everyday objects, technology, transport, animals and weather. It selects a movement sound and may choose a different sound to introduce the headline. The punchline writer chooses effects for the endings. All choices are checked against the shipped library. The browser downloads only the effects needed for the current show and plays them at confirmed progress, titles and endings, including in highlight reels. Older shows and local editions use the template defaults. The original synthesized cues are available if an audio file cannot load.
 
+Four original arcade reward sounds are driven by the player's rhythm. Consecutive moves on the beat sound progressively higher and more energetic, switching to a combo burst at three. Winning a round earns a victory flourish whose intensity grows with the number of timed moves, with a jackpot flourish when every target rep lands on the beat. Highlight reels replay the same feedback.
+
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 
 ## Spoken show

@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {SOUND_LIBRARY,SOUND_TAGS,HIT_SOUNDS,TEMPLATE_SOUNDS,ENDING_SOUNDS,hitSound,storySound,endingSound} from "../data/sounds.js";
+import {SOUND_LIBRARY,SOUND_TAGS,HIT_SOUNDS,STORY_SOUNDS,ARCADE_SOUNDS,TEMPLATE_SOUNDS,ENDING_SOUNDS,hitSound,storySound,endingSound} from "../data/sounds.js";
 import recipes from "../data/minigames.json" with {type:"json"};
 import {WIN_SCENES,MISS_SCENES} from "../api/writer.js";
 
 globalThis.document??={getElementById:()=>({}),addEventListener(){}};
-const {preloadEffects,playHit,playTitle,playEnding}=await import("../src/effects.js");
+const {preloadEffects,playGroove,playHit,playTitle,playEnding}=await import("../src/effects.js");
 
 test("every template and ending has safe, shipped sound options",async()=>{
   for(const key of [...Object.keys(recipes),"boss"]) assert.ok(TEMPLATE_SOUNDS[key]?.length,key);
   for(const ids of Object.values(TEMPLATE_SOUNDS)) for(const id of ids) assert.ok(HIT_SOUNDS.includes(id),id);
+  for(const id of ARCADE_SOUNDS) assert.ok(!HIT_SOUNDS.includes(id) && !STORY_SOUNDS.includes(id),id);
   for(const scene of [...Object.keys(WIN_SCENES),...Object.keys(MISS_SCENES)]) assert.ok(ENDING_SOUNDS[scene]?.length,scene);
   for(const id of [...new Set([...Object.values(TEMPLATE_SOUNDS).flat(),...Object.values(ENDING_SOUNDS).flat(),...Object.keys(SOUND_LIBRARY)])]){
     assert.ok(Object.hasOwn(SOUND_LIBRARY,id),id);
@@ -39,10 +40,27 @@ test("decoded effects play on the requested output and beat",async t=>{
     createGain:()=>({gain:{},connect(){}}),createBufferSource:()=>({playbackRate:{},connect(){},start(at){played.push([this.buffer.id,at,this.playbackRate.value]);}})};
   const game={key:"launch",hitSound:"whoosh",storySound:"airplane",big:{win:{scene:"tower",sound:"celebrate"}}};
   await preloadEffects(context,[game]);
-  assert.deepEqual(new Set(requested),new Set(["newsflash","whoosh","airplane","celebrate","spark"]));
+  assert.deepEqual(new Set(requested),new Set(["newsflash","whoosh","airplane","celebrate","spark",...ARCADE_SOUNDS]));
   const out={context,to:{}};
   playTitle(out,.2,game);
   playHit(2,out,.1,game);
+  playGroove(1,out,.1);
+  playGroove(2,out,.1);
+  playGroove(3,out,.1);
+  playGroove(5,out,.1);
+  playGroove(0,out,.1);
   playEnding("tower",true,out,0,game);
-  assert.deepEqual(played,[[ids.get("airplane"),10.2,1],[ids.get("whoosh"),10.1,1.045],[ids.get("celebrate"),10,1]]);
+  playEnding("tower",true,out,0,{...game,onBeat:2,target:3});
+  playEnding("tower",true,out,0,{...game,onBeat:3,target:3});
+  playEnding("fizzle",false,out,0,game);
+  const up=2**(1/12);
+  assert.deepEqual(played,[
+    [ids.get("airplane"),10.2,1],[ids.get("whoosh"),10.1,1.045],
+    [ids.get("arcade-hit"),10.1,1],[ids.get("arcade-hit"),10.1,up**2],
+    [ids.get("arcade-combo"),10.1,up**3],[ids.get("arcade-combo"),10.1,up**5],
+    [ids.get("celebrate"),10,1],[ids.get("arcade-win"),10.06,1],
+    [ids.get("celebrate"),10,1],[ids.get("arcade-win"),10.06,up],
+    [ids.get("celebrate"),10,1],[ids.get("arcade-perfect"),10.06,1],
+    [ids.get("spark"),10,1]
+  ]);
 });
