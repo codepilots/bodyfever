@@ -61,6 +61,7 @@ const stories={
   beat:["Give this story a beat!", "Right on beat!", "The drummer got lost."],
   race:["Beat the snail to the newsroom!", "First with the news!", "Scooped by a snail!"],
   charge:["Power the newsroom!", "We're live!", "Lights out!"],
+  carry:["Deliver the morning edition!", "Special delivery!", "Lost in the post!"],
   stack:["Stack the morning edition!", "A towering story!", "Timber!"],
   boss:["Stop the headline machine!", "Gear stopped!", "The press rolls on!"]
 };

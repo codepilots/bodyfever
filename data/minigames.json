@@ -10,5 +10,6 @@
   "beat": ["march-on-the-spot", "heel-digs", "squat"],
   "race": ["march-on-the-spot", "knee-lifts", "heel-digs"],
   "charge": ["shoulder-rolls", "calf-raises", "biceps-curls"],
-  "stack": ["squat", "wide-squat", "sideways-bend"]
+  "stack": ["squat", "wide-squat", "sideways-bend"],
+  "carry": ["squat", "knee-bends", "mini-squats", "pull-up", "wide-pull-up", "calf-raises", "sideways-bend"]
 }

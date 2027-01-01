@@ -68,7 +68,13 @@
   "stack": {
     "label": "Stack",
     "icon": "🥞",
-    "goal": "Build a pancake tower",
+    "goal": "Build a tower beside you",
     "success": "Breakfast skyline!"
+  },
+  "carry": {
+    "label": "Carry",
+    "icon": "📦",
+    "goal": "Put everything in its place",
+    "success": "Delivered!"
   }
 }

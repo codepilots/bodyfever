@@ -63,10 +63,13 @@ test("the desk refuses anything that breaks the show's rules",async()=>{
   const good=i=>({...rows[i],headline:i+1,challenge:nameOf(library.get(props[i])),prop:props[i],backdrop:sets[i]});
   const refused=async args=>assert.ok((await room.use("add_game",args)).error,JSON.stringify(args));
   for(const bad of [{headline:99},{move:"posture"},{template:"constructor"},{speed:9},{target:100},{prop:"nope"},{prop:sets[0]},
-    {title:"x".repeat(25)},{challenge:"A deadly crash"},{challenge:"Lift the wrong thing!"},{win:""}]) await refused({...good(0),...bad});
-  assert.deepEqual(await room.use("add_game",good(0)),{games:1,needed:4});
-  for(const same of [{prop:props[0]},{backdrop:sets[0]},{template:"launch",move:"calf-raises"}]) await refused({...good(1),...same});
+    {title:"x".repeat(29)},{challenge:"A deadly crash"},{challenge:"Lift the wrong thing!"},{win:""}]) await refused({...good(0),...bad});
+  assert.equal((await room.use("add_game",good(0))).needed,4);
+  const many=(await room.use("add_game",{...good(1),move:"posture",win:"A deadly crash",prop:"nope"})).error;
+  for(const part of [/can now use only/,/"deadly"/,/No prop/]) assert.match(many,part,"every problem is reported");
+  for(const same of [{prop:props[0]},{template:"launch",move:"calf-raises"}]) await refused({...good(1),...same});
   assert.ok((await room.use("publish")).error);
+  await refused({...good(1),template:"carry",move:"pull-up",route:"floor to table"});
   for(const i of [1,2,3,4]) await room.use("add_game",good(i));
   await refused({...good(1),headline:6,template:"stack",move:"wide-squat"});
   assert.ok((await room.use("toString")).error);

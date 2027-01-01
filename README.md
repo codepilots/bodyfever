@@ -63,7 +63,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that
 Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs the newsroom as an agent loop (`api/newsroom.js`):
 
 1. Topics come from Wikipedia. Word lists (`data/stoplist.json`, `data/profanity.json`) remove unsuitable ones, living people are left out, and Gemini then screens the rest by meaning.
-2. The director calls tools: `get_headlines`, `list_templates`, `search_library`, `draw_art`, `add_game`, `remove_game` and `publish`. It picks a game template whose action suits each story, writes the lines, and chooses a prop and a backdrop.
+2. The director calls tools: `get_headlines`, `list_templates`, `search_library`, `draw_art`, `add_game`, `remove_game` and `publish`. It picks a game template whose action suits each story (for `carry`, also where things are picked up and put down), writes the lines, and chooses a prop and a backdrop.
 3. If nothing in the art library fits, `draw_art` asks Gemini to draw it as a short list of flat shapes in the house style (`api/style.js`). The director is shown a picture of the result and can ask for another.
 4. Every tool checks its input, and refusals go back to the director to fix. Model output is only ever data and is never executed.
 

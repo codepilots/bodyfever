@@ -9,5 +9,8 @@ const escape=w=>w.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replaceAll("*","[a-z]*");
 const words=[...Object.values(stoplist.words).flat(),...profanity.words];
 const blocked=new RegExp("(?<![a-z0-9])(?:"+words.map(escape).join("|")+")(?![a-z0-9])","i");
 
-export const safe=s=>typeof s==="string" && s.length>2 && s.length<=120 && !/[<>]/.test(s) &&
-  !blocked.test(s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’']s\b/g,""));
+const plain=s=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’']s\b/g,"");
+
+/** The word that makes a text unsuitable, if there is one. */
+export const blockedWord=s=>plain(s).match(blocked)?.[0];
+export const safe=s=>typeof s==="string" && s.length>2 && s.length<=120 && !/[<>]/.test(s) && !blockedWord(s);

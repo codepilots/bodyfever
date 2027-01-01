@@ -1,4 +1,5 @@
 import {COLORS,FLOOR,paintArt} from "./art.js";
+import {createStaging} from "./staging.js";
 
 // Two transparent layers sandwich the 3D player. Coordinates are in stage-height units.
 const ink="#1a123c", milk="#fff8db", pink="#ff4b78", gold="#ffca32", mint="#baff48", blue="#49e9ff";
@@ -7,12 +8,12 @@ const skies=[
   ["#ea5166","#ffd066","#af3e76"],["#241951","#775def","#4430a2"]
 ];
 const palette={launch:3,press:2,inflate:1,dodge:0,smash:2,reel:1,freeze:3,balance:0,
-  beat:3,race:1,charge:0,stack:2,boss:3};
+  beat:3,race:1,charge:0,stack:2,carry:1,boss:3};
 
 export function playfield(canvas,props){
   let c;
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let last=0, pulse=-10, fill=0, previousGame;
+  let last=0, pulse=-10, fill=0, previousGame, staging;
   function paint(color,line){
     c.fillStyle=color;
     c.fill();
@@ -111,7 +112,7 @@ export function playfield(canvas,props){
       c.lineJoin="round";
     }
     const elapsed=s.elapsed+Math.max(0,after);
-    if(previousGame!==game){previousGame=game; last=fill=0; pulse=-10;}
+    if(previousGame!==game){previousGame=game; last=fill=0; pulse=-10; staging=null;}
     if(s.progress>last+.1 || (s.won && last<1)) pulse=elapsed;
     last=s.progress;
     fill=reduce?s.progress:fill+(s.progress-fill)*.23;
@@ -152,12 +153,54 @@ export function playfield(canvas,props){
         });
         break;
       case "stack":
-        for(const [i,a] of hands.entries()){
-          const x=a.x+(i?1:-1)*28, n=Math.floor((count+1-i)/2);
-          box(x-43,a.y-4,86,11,milk,5,3);
-          for(let j=0;j<=n;j++) prop(star,x+(j%2?4:-3),a.y-24-j*36,j===n && n?44+kick*12:44,(j%2?1:-1)*.07);
+      case "carry": {
+        staging??=createStaging(game,{still:reduce});
+        const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+        const now=staging({hip,shoulder:mid(...shoulders),foot:mid(...feet),hand:mid(...hands)},out,count);
+        const size=Math.min(78,width*.2), gap=Math.min(side,90+size), shelf=170, table=floor-112;
+        const holding={x:hip.x,y:Math.min(mid(...hands).y,hip.y-8)};
+        // Where the nth object sits in each place. Sources are on the left, destinations on the right.
+        const spot=(place,n,way)=>{
+          const x=middle+way*gap, row=(n-(game.target-1)/2)*size*.55;
+          if(place==="hands") return holding;
+          if(place==="pile") return {x:x+(n%2?5:-4),y:floor-size*.42-n*size*.66};
+          if(place==="box") return {x:x+(n%2?15:-13),y:floor-size*.72-(n>1?size*.3:0)};
+          if(place==="floor") return {x:x+row,y:floor-size*.42};
+          return {x:x+row,y:(place==="shelf"?shelf:table)-size*.46};
+        };
+        const furniture=(place,way)=>{
+          const x=middle+way*gap, w=size*(.9+game.target*.42);
+          if(place==="shelf"){
+            for(const i of [-1,1]) poly(gold,x+i*w*.3-5,shelf+8,x+i*w*.3+5,shelf+8,x+i*w*.3,shelf+32);
+            box(x-w/2,shelf,w,13,"#8a4b2a",4,4);
+          }
+          if(place==="table"){
+            for(const i of [-1,1]) box(x+i*w*.38-6,table+8,12,floor-table-8,"#8a4b2a",2,4);
+            box(x-w/2,table,w,15,gold,4,4);
+          }
+        };
+        const crate=way=>{
+          const x=middle+way*gap, w=size*1.45, h=size*.62;
+          box(x-w/2,floor-h,w,h,"#d99a5b",5);
+          box(x-w/2,floor-h*.62,w,h*.24,"#8a4b2a",0,3);
+        };
+        furniture(now.from,-1); furniture(now.to,1);
+        // Things still waiting to be picked up. The one in hand is not among them.
+        if(now.from!=="hands") for(let i=0;i<now.left-(now.held?1:0);i++){ const a=spot(now.from,i,-1); prop(star,a.x,a.y,size); }
+        const counts={"-1":0,1:0};
+        now.sides.forEach((way,i)=>{
+          const a=spot(now.to,counts[way]++,way), fresh=i===now.sides.length-1;
+          prop(star,a.x,a.y-(fresh?kick*10:0),size*(fresh?1+kick*.12:1),(i%2?1:-1)*.05);
+        });
+        if(now.to==="box") for(const way of new Set([...(now.carrying?[now.way]:[]),...now.sides])) crate(way);
+        if(now.carrying && (now.from==="hands" || now.held)){
+          const a=spot(now.from,now.left-1,-1), b=spot(now.to,counts[now.way],now.way), u=now.travel;
+          // Over the top of the pile, never through it.
+          const lift=Math.sin(u*Math.PI)*size*.5;
+          prop(star,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-lift,size,u*now.way*.25);
         }
         break;
+      }
       case "press": {
         // The plate comes down with the player. Each rep leaves a printed page.
         const x=middle+side, y=down?232:168;
