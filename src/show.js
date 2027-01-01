@@ -1,3 +1,4 @@
+import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
@@ -5,6 +6,7 @@ import {createRound} from "./round.js";
 const el=id=>document.getElementById(id);
 const stage=el("stage"), button=el("daily"), strip=el("bulletin"), panel=el("broadcast");
 const text=(id,value)=>{if(el(id).textContent!==value) el(id).textContent=value;};
+const draw=playfield(el("field"));
 const results=[];
 let show,queue,game,detector,advance,waiting,request,playing=false;
 
@@ -31,8 +33,10 @@ button.onclick=async()=>{
   strip.hidden=false;
   text("ticker","Checking the newsroom…");
   text("cue","STAND BY");
+  panel.dataset.state="";
   text("clock","");
   el("scene").hidden=true;
+  text("detail","Tuning in…");
   const current=request=new AbortController();
   try {
     const response=await fetch("/api/daily",{signal:current.signal});
@@ -50,6 +54,7 @@ button.onclick=async()=>{
     }))];
     text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day+" • Good evening. The news has escaped. Catch it!");
     text("cue","GET READY");
+    text("detail","Five rounds + boss");
     waiting=performance.now()+2500;
     game=null;
   } catch {
@@ -68,9 +73,11 @@ function next(){
   const unit=MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   text("clock",game.seconds+"s");
   el("meter").setAttribute("aria-label",game.target+" "+unit);
-  text("star",game.actor.icon);
-  text("prop",game.prop);
-  text("tool",game.icon);
+  text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / 5");
+  text("game-name",game.title);
+  text("goal",game.goal);
+  panel.dataset.state="";
+  el("score").dataset.unit=unit;
   text("ticker",[(show.live?"DAILY":"LOCAL"),game.key==="boss"?game.topic:
     (results.length+1)+"/5 • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
 }
@@ -96,30 +103,13 @@ function paper(){
 }
 
 function animate(s,out){
-  const p=s.progress, t=s.elapsed, down=Boolean(out.step);
-  const bounce=Math.sin(t*game.speed*3)*4;
-  let x=0,y=bounce,r=0,z=1,h=1;
-  let tool=game.icon;
-  switch(game.key){
-    case "launch": y=35-70*p; r=down?-20:10; break;
-    case "press": h=down?0.3:1; tool=tool.repeat(Math.ceil(p*game.target)); break;
-    case "inflate": z=0.6+1.5*p; break;
-    case "dodge": y=down?35:-15; tool=s.phase>0.68 && s.phase<0.82?"💥":"📸"; break;
-    case "smash": r=down?45:0; tool=tool.repeat(Math.ceil(3*(1-p))); break;
-    case "reel": y=40-80*p; x=bounce*3; break;
-    case "freeze": z=1-p*0.5; tool=tool.repeat(Math.ceil(p*3)); break;
-    case "balance": r=out.holding?0:bounce*7; y=20-p*30; break;
-    case "beat": z=s.green?1.2:0.7; break;
-    case "race": x=80*p-40; tool="🐌"; break;
-    case "charge": r=p*360; z=0.8+p; break;
-    case "stack": y=25-50*p; tool=tool.repeat(Math.ceil(p*game.target)); break;
-    case "boss": r=t*180; z=1.5-p;
-  }
-  text("tool",tool);
-  el("tool").style.transform=game.key==="race"?"translateX("+(80*t/game.seconds-40)+"px)":"";
-  el("star").style.transform=`translate(${x}px,${y}px) rotate(${r}deg) scale(${z},${z*h})`;
-  el("meter").value=p;
-  el("meter").style.accentColor=game.key==="beat"&&!s.green?"orange":"#b7ff3c";
+  draw(game,s,out);
+  const value=s.progress*game.target;
+  text("score",Math.floor(value+0.00001)+" / "+game.target+" "+el("score").dataset.unit);
+  el("meter").value=s.progress;
+  el("timebar").style.transform="scaleX("+s.left/game.seconds+")";
+  panel.dataset.state=!s.ready?"paused":s.left<=3?"urgent":"";
+  text("detail",s.ready?game.move.replaceAll("-"," "):"Clock paused");
 }
 
 export function broadcast(pose,now){
@@ -148,9 +138,22 @@ export function broadcast(pose,now){
   text("cue",cue);
   if(s.done){
     results.push({game,won:s.won});
-    text("cue",s.won?"EXTRA! EXTRA!":"OOPS!");
+    panel.dataset.state=s.won?"win":"miss";
+    text("cue",s.won?"NAILED IT!":"OOPS!");
+    text("detail",s.won?game.success:game.failure);
     text("ticker",game.title+" • "+(s.won?game.success:game.failure));
     waiting=now+1800;
+    const finished=game;
+    // Keep the victory burst moving during the break without advancing scoring.
+    if(s.won && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const celebrate=time=>{
+        if(!playing || game || !queue || time>=waiting) return;
+        draw(finished,{...s,elapsed:s.elapsed+Math.max(0,time-now)/1000},out);
+        requestAnimationFrame(celebrate);
+      };
+      requestAnimationFrame(celebrate);
+    }
     game=null;
   }
+  return out;
 }

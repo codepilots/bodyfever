@@ -53,10 +53,13 @@
 
         <section id="broadcast" hidden>
           <div id="scene" hidden>
-            <span id="prop"></span><span id="star"></span><span id="tool"></span>
+            <div id="strap"><b id="number"></b><strong id="game-name"></strong><b id="clock"></b></div>
+            <div id="timebar"></div>
+            <canvas id="field" aria-hidden="true"></canvas>
+            <div id="mission"><span id="goal"></span><b id="score"></b></div>
             <progress id="meter" aria-label="Round progress" max="1"></progress>
           </div>
-          <b id="clock"></b><strong id="cue" aria-live="polite"></strong>
+          <div id="prompt"><strong id="cue" aria-live="polite"></strong><span id="detail"></span></div>
         </section>
         <div class="gate" id="gate">
           <div class="gate-card">

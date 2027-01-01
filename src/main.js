@@ -418,7 +418,11 @@ function loop() {
     const screen = landmarks.map((l) => ({ ...l, x: l.x * aspect }));
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
-  broadcast(pose, performance.now());
+  const round = broadcast(pose, performance.now());
+  if (els.stage.classList.contains("on-air")) {
+    updateView(landmarks, result.worldLandmarks?.[0], Boolean(landmarks) && (round?.visible ?? true));
+    return;
+  }
   const out = detector.update(pose, performance.now());
   const inFrame = Boolean(landmarks) && out.visible;
   updateView(landmarks, result.worldLandmarks?.[0], inFrame || out.done);
