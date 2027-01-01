@@ -383,10 +383,13 @@ async function getCameraStream(deviceId) {
     err.name = "UnsupportedError";
     throw err;
   }
+  // Phone sensors are 4:3, so 16:9 video can crop the view. Webcams are usually 16:9.
+  const phone = matchMedia("(pointer: coarse)").matches;
   return navigator.mediaDevices.getUserMedia({
     video: {
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
+      width: { ideal: phone ? 1024 : 1280 },
+      height: { ideal: phone ? 768 : 720 },
+      aspectRatio: { ideal: phone ? 4 / 3 : 16 / 9 },
       ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
       zoom: true, // asks for zoom control; ignored by cameras without it
     },
