@@ -14,7 +14,7 @@ export const HORIZONS = ["milk","rose","orange","gold","tan","mint","teal","blue
 export const FLOORS = ["navy","plum","forest","brown","slate","purple","green","ink"];
 export const MOTIONS = ["none","drift","bob","twinkle"];
 export const SIZES = {prop:[100,100], backdrop:[160,100]};
-const LIMITS = {prop:[4,30], backdrop:[8,60]};
+const LIMITS = {prop:[4,60], backdrop:[8,90]};
 export const FLOOR = 84; // backdrops: the player stands here
 
 const turn = (points,cx,cy,degrees) => {

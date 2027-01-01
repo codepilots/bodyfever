@@ -2,7 +2,7 @@
 // It can only act through the tools below. Each one checks its input, and a
 // refusal goes back to Gemini as a message it can act on. Nothing it writes is executed.
 
-import {draw} from "./artist.js";
+import {ARTIST,draw} from "./artist.js";
 import {ask,calls} from "./gemini.js";
 import {makeItem,words} from "./library.js";
 import {preview} from "./preview.js";
@@ -12,7 +12,7 @@ import recipes from "../data/minigames.json" with {type:"json"};
 import {SOUND_LIBRARY,SOUND_TAGS,TEMPLATE_SOUNDS,HIT_SOUNDS,STORY_SOUNDS} from "../data/sounds.js";
 
 export const GAMES=5;
-const LIMIT={steps:20,drawings:20,milliseconds:170000};
+const LIMIT={steps:20,drawings:20,milliseconds:420000};
 
 // What the player sees in each template, and where the story prop goes. Each scene
 // names how the prop is carried by the player's own body, so the director can see
@@ -152,7 +152,8 @@ export function desk({headlines,library,artist,size=GAMES}) {
       hitSounds:Object.fromEntries(TEMPLATE_SOUNDS[template].map(id=>[id,SOUND_LIBRARY[id]])),
       ...(template==="carry" && {routes_for_each_move:Object.fromEntries(moves.map(m=>[m,routesFor(m)]))})}))}),
     search_library({type,query}){
-      const found=library.search(type,String(query??""));
+      // Only drawings by the better artist are worth using again in a new show.
+      const found=library.search(type,String(query??""),30).filter(item=>item.by).slice(0,6);
       return {found:found.map(({id,name,tags})=>({id,name,tags})),...(found.length?{}:{note:"Nothing fits. Use draw_art."})};
     },
     search_sounds({query}){
@@ -170,7 +171,7 @@ export function desk({headlines,library,artist,size=GAMES}) {
       const label=line(name,40,"name");
       if(++drawings>LIMIT.drawings) throw Error("No drawings left today. Use what you have.");
       const art=await artist(type,`${label}. ${String(brief??"").slice(0,500)}`);
-      const item=makeItem(type,label,(Array.isArray(tags)?tags:[]).map(String).filter(safe).slice(0,6),art);
+      const item=makeItem(type,label,(Array.isArray(tags)?tags:[]).map(String).filter(safe).slice(0,6),art,ARTIST);
       drawn.set(item.id,item);
       return {id:item.id,name:item.name,image:preview(art,type,type==="prop"?2.4:2)};
     },
@@ -225,6 +226,7 @@ export function desk({headlines,library,artist,size=GAMES}) {
   return {
     get published(){ return published; },
     games:()=>[...games.values()],
+    drawn:()=>[...drawn.values()],
     async use(name,args){
       try {
         if(!Object.hasOwn(actions,name)) throw Error("There is no such tool.");
@@ -248,7 +250,7 @@ export async function screen(key,headlines,options) {
     contents:[{role:"user",parts:[{text:headlines.map(({topic,about},i)=>`${i+1}. ${topic}${about?" ("+about+")":""}`).join("\n")}]}],
     tools:[{functionDeclarations:[declare("mark","Mark the unsuitable topics.",
       {unsuitable:{type:"array",items:{type:"integer"},description:"The numbers of all unsuitable topics."}})]}],
-    toolConfig:{functionCallingConfig:{mode:"ANY"}},generationConfig:{thinkingConfig:{thinkingLevel:"low"}}},options);
+    toolConfig:{functionCallingConfig:{mode:"ANY"}},generationConfig:{thinkingConfig:{thinkingLevel:"low"}}},{job:"screening",...options});
   const marked=calls(content)[0]?.args?.unsuitable;
   if(!Array.isArray(marked)) throw Error("Topics could not be checked");
   return headlines.filter((_,i)=>!marked.includes(i+1));
@@ -273,11 +275,11 @@ export async function direct({key,headlines,library,spare=0,log=()=>{},options={
 
 /** The loop itself. Resolves to a full set of games, or throws if the show could not be finished. */
 async function build({key,headlines,library,size,log,options,signal}) {
-  const room=desk({headlines,library,size,artist:(type,subject)=>draw(key,type,subject,{signal,...options})});
+  const room=desk({headlines,library,size,artist:(type,subject)=>draw(key,type,subject,{signal,looks:type==="prop"?1:0,...options})});
   const contents=[{role:"user",parts:[{text:"Build today's show."+(size<GAMES?` News is short, so make exactly ${size} game${size>1?"s":""}, not five.`:"")}]}];
   for(let step=1;step<=LIMIT.steps && !room.published;step++){
     const reply=await ask(key,{systemInstruction:{parts:[{text:brief}]},contents,tools,
-      toolConfig:{functionCallingConfig:{mode:"ANY"}},generationConfig:{thinkingConfig:{thinkingLevel:"low"}}},{signal,...options});
+      toolConfig:{functionCallingConfig:{mode:"ANY"}},generationConfig:{thinkingConfig:{thinkingLevel:"low"}}},{signal,job:"directing",...options});
     // The reply goes back untouched: its thought signatures must be kept.
     contents.push({role:"model",parts:reply.parts});
     // Drawings run side by side. Everything else keeps Gemini's order.
@@ -291,9 +293,11 @@ async function build({key,headlines,library,size,log,options,signal}) {
     }
     contents.push({role:"user",parts:[...parts,...pictures]});
   }
-  const games=room.games();
+  // Every drawing is kept: another day's story may suit it. A first go that the director
+  // had redrawn is kept too, but marked so that it is not offered again.
+  const games=room.games(), used=new Set(games.flatMap(g=>[g.prop.id,g.backdrop.id])), all=room.drawn();
+  const same=(a,b)=>a.type===b.type && words(a.name).join()===words(b.name).join();
+  for(const [i,item] of all.entries()) await library.save(!used.has(item.id) && all.some((b,j)=>same(item,b) && (used.has(b.id) || j>i))?{...item,replaced:true}:item);
   if(games.length!==size) throw Error("The show was not finished");
-  // Only art that made it into a show is worth keeping.
-  for(const {prop,backdrop} of games) for(const item of [prop,backdrop]) await library.save(item);
   return games;
 }

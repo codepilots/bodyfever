@@ -26,7 +26,9 @@ METHOD, in this order:
 3. Parts: the few details that identify it. Parts must touch or overlap the body. Nothing floats.
 4. Highlight: one small milk or white shape at the upper left, outline:false, at most 12 units long.
 Repeated parts (grapes, books, petals) need even sizes and at least 4 units of visible body each.
-Use 8 to 20 shapes and 3 to 5 colours. Choose colours that contrast strongly with each other.
+5. Character: one or two touches a cartoonist would add, such as a jaunty tilt, a bulge, a dent, a stitched seam or a glint. Animals get big bright eyes and an expression.
+Use 16 to 36 shapes and 4 to 7 colours: two or three tones of the main colour for light and shade, and one bright accent.
+Spend the shapes on the object's own structure, not on decoration. Choose colours that contrast strongly with each other.
 One object only. No scenery, ground, letters, numbers, flags, logos, real people or faces of real people.
 EXAMPLE, a teapot:
 [{"kind":"line","color":"azure","points":[74,42,92,40,92,64,72,68],"width":7},
@@ -46,13 +48,14 @@ Good pairs, sky/horizon: azure/milk day, purple/rose dusk, navy/lilac night, plu
 LAYOUT, very important:
 - The player stands in the middle, x 60 to 100, and hides it. Keep that part plain: distant low shapes only.
 - Put one big landmark on the left (x 2 to 55) and a different one on the right (x 105 to 158). Each 35 to 70 tall.
+- Give each landmark depth: a lit side, a shaded side, and small true details such as window frames, rivets, awnings or roof tiles.
 - Give the two landmarks different outlines AND different main colours. Use bright colours, not only brown.
 - Build each from 5 to 12 shapes, with the one feature that names the place made oversized.
 - Landmarks, posts and furniture all reach down to the floor line. Only lamps, clouds and bunting may hang.
 - Indoors, draw a back wall as one wide rect, not hills. Outdoors, use hills, trees or roofs.
 - Landmarks stand on the floor line. Run distant low shapes across the full width behind them, from x=-10 to 170.
 - Add a few small things high up: clouds, bunting, lamps, birds or stars.
-Use 18 to 45 shapes. Distant shapes use colours close to the horizon. Landmarks use stronger ones.
+Use 30 to 56 shapes. Distant shapes use colours close to the horizon. Landmarks use stronger ones.
 motion can be drift (clouds, boats), bob (balloons, water) or twinkle (lights, stars). Use it on 2 to 8 small shapes. Never on buildings.
 No people, letters, numbers, flags or logos.
 EXAMPLE of one landmark, a striped kiosk at the left:

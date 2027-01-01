@@ -10,10 +10,10 @@ const shipped=new URL("../data/library.json",import.meta.url);
 const folder=new URL("../.cache/library/",import.meta.url);
 export const words=s=>s.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2).map(w=>w.replace(/(?<=..)s$/,""));
 
-export function makeItem(type,name,tags,art) {
+export function makeItem(type,name,tags,art,by) {
   const slug=words(name).join("-").slice(0,40)||type;
   const id=slug+"-"+createHash("sha256").update(JSON.stringify(art)).digest("hex").slice(0,6);
-  return {id,type,name,tags,art};
+  return {id,type,name,tags,art,...(by && {by})};
 }
 
 export async function openLibrary({dir=folder,seed=shipped}={}) {
@@ -37,7 +37,7 @@ export async function openLibrary({dir=folder,seed=shipped}={}) {
         const name=words(item.name), tags=words(item.tags.join(" "));
         return [...wanted].reduce((n,w)=>n+(name.includes(w)?3:tags.includes(w)?1:0),0);
       };
-      return this.all(type).map(item=>[score(item),item]).filter(([n])=>n)
+      return this.all(type).filter(item=>!item.replaced).map(item=>[score(item),item]).filter(([n])=>n)
         .sort((a,b)=>b[0]-a[0]).slice(0,limit).map(([,item])=>item);
     },
     async save(item){

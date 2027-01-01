@@ -1,14 +1,12 @@
 // One short call to a stronger model, once a day, for the punchlines and the big endings.
 // The agent loop stays on a cheap model. If this fails, the director's own lines are kept.
 import {ask} from "./gemini.js";
-import {draw} from "./artist.js";
+import {ARTIST,draw} from "./artist.js";
 import {makeItem,words} from "./library.js";
 import {blockedWord,safe} from "./safety.js";
 import {ENDING_SOUNDS,SOUND_LIBRARY} from "../data/sounds.js";
 
 const WRITERS=["gemini-4-neon","gemini-helium"];
-// The surprise is on screen alone for a second, so it has to be recognisable.
-const ARTISTS=["gemini-helium","gemini-3.5-flash-lite"];
 const BUSY=4; // drawings at once
 
 // What each ending looks like, in words the writer can choose from.
@@ -81,7 +79,7 @@ export async function punchUp(games,summaries,{key,library,log=()=>{},write=ask,
     const rounds=games.map((g,i)=>`${i+1}. ${summaries[i] || g.topic} Game: "${g.title}", ${g.lines?.[0] ?? g.goal} Prop: ${g.prop.name}.`);
     const reply=await write(key,{systemInstruction:{parts:[{text:brief}]},contents:[{role:"user",parts:[{text:rounds.join("\n")}]}],
       generationConfig:{responseMimeType:"application/json",responseJsonSchema:schema,thinkingConfig:{thinkingLevel:"low"}}},
-      {models:WRITERS,timeout:45000,signal});
+      {models:WRITERS,timeout:45000,signal,job:"punchlines"});
     rows=JSON.parse(reply.parts.filter(p=>!p.thought).map(p=>p.text ?? "").join(""));
     if(!Array.isArray(rows)) throw Error("not a list");
   } catch(error) { log("punchlines: kept the director's ("+error.message.slice(0,60)+")"); return games; }
@@ -102,7 +100,7 @@ export async function punchUp(games,summaries,{key,library,log=()=>{},write=ask,
     return {...game,lines:[game.lines[0],win?.line ?? game.lines[1],miss?.line ?? game.lines[2]],big};
   });
   // Reuse a drawing only when its name says it is the same thing.
-  const same=name=>library.search("prop",name,3).find(item=>words(item.name).join()===words(name).join());
+  const same=name=>library.search("prop",name,30).find(item=>item.by && words(item.name).join()===words(name).join());
   let next=0;
   await Promise.all(Array.from({length:BUSY},async()=>{
     while(next<jobs.length){
@@ -110,7 +108,7 @@ export async function punchUp(games,summaries,{key,library,log=()=>{},write=ask,
       try {
         let item=same(name);
         if(!item){
-          item=makeItem("prop",name,[],await artist(key,"prop",`${name}. ${look}`,{models:ARTISTS,timeout:40000,signal}));
+          item=makeItem("prop",name,[],await artist(key,"prop",`${name}. ${look}`,{timeout:40000,signal}),ARTIST);
           await library.save(item);
         }
         to.extra={name:item.name,art:item.art};
