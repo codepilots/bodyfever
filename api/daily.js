@@ -1,3 +1,4 @@
+import {directions} from "../src/guidance.js";
 import {clipId} from "./speech.js";
 import {instruction,lineup} from "../src/broadcast-script.js";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
@@ -154,7 +155,8 @@ export async function narrate(show) {
     }
     return {text,id:clipId(text)};
   });
-  return {...show,narration};
+  const cues=[...new Set(lineup(show).flatMap(directions))].map(text=>({text,id:clipId(text)}));
+  return {...show,narration,cues};
 }
 
 // Coalesce concurrent requests and retry failed editions after five minutes.

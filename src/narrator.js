@@ -1,6 +1,7 @@
 // Unlock audio from the show button. Decode ahead so exercise cues start promptly.
 let context, source, utterance, current, clips=[], session, deadline=0;
 let muted=false;
+let cues=new Map();
 const sound=document.getElementById("sound");
 const replay=document.getElementById("repeat");
 
@@ -21,6 +22,7 @@ export function silence(){
   stop();
   current=null;
   clips=[];
+  cues.clear();
   replay.disabled=true;
 }
 
@@ -42,20 +44,42 @@ async function prefetch(){
   async function worker(){
     while(next<clips.length && !controller.signal.aborted){
       const clip=clips[next++];
-      if(clip.buffer || !clip.id) continue;
-      try {
-        const response=await fetch("/api/speech?id="+encodeURIComponent(clip.id),{
-          signal:controller.signal
-        });
-        if(response.ok) clip.buffer=await context.decodeAudioData(await response.arrayBuffer());
-      } catch { /* A browser voice can cover a late or missing clip. */ }
-      finally {clip.finished=true;}
+      await load(clip,controller.signal);
     }
   }
   await Promise.all([worker(),worker()]);
 }
 
-export function prepare(lines){
+async function load(clip,signal){
+  if(!context || muted || !clip?.id || clip.buffer || clip.loading) return;
+  clip.loading=true;
+  try {
+    const response=await fetch("/api/speech?id="+encodeURIComponent(clip.id),{signal});
+    if(response.ok) clip.buffer=await context.decodeAudioData(await response.arrayBuffer());
+  } catch { /* A browser voice can cover a late or missing clip. */ }
+  finally {clip.finished=true; clip.loading=false;}
+}
+
+export function warmCue(text){
+  const clip=cues.get(text);
+  if(!clip?.finished) load(clip,session?.signal);
+}
+
+export function guideCue(text){
+  warmCue(text);
+  current=cues.get(text) ?? {text};
+  replay.disabled=false;
+  play();
+}
+
+export function endGuide(){
+  stop();
+  current=null;
+  replay.disabled=true;
+}
+
+export function prepare(lines,steps=[]){
+  cues=new Map(steps.map(clip=>[clip.text,{...clip}]));
   clips=lines.map(line=>({...line}));
   prefetch();
 }

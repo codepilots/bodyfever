@@ -69,7 +69,7 @@ export default async function speech(req,res){
     // Never synthesize client-supplied text.
     const {currentShow}=await import("./daily.js");
     const show=await currentShow();
-    const clip=show.narration.find(c=>c.id===id);
+    const clip=[...show.narration,...show.cues].find(c=>c.id===id);
     if(!clip) return res.writeHead(404).end();
     const audio=await audioFor(clip.text,process.env.GEMINI_API_KEY);
     res.writeHead(200,{"Content-Type":"audio/wav","Content-Length":audio.length,

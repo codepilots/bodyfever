@@ -1,5 +1,6 @@
 import {lineup,instruction} from "./broadcast-script.js";
-import {unlock,prepare,speak,speaking,silence,warmingUp} from "./narrator.js";
+import {createGuide,stepDirections} from "./guidance.js";
+import {warmCue,guideCue,endGuide,unlock,prepare,speak,speaking,silence,warmingUp} from "./narrator.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createMoveDetector} from "./detectors.js";
@@ -63,7 +64,7 @@ button.onclick=async()=>{
     if(current!==request || current.signal.aborted) return;
     results.length=0;
     queue=lineup(show);
-    prepare(show.narration ?? queue.map(game=>({text:instruction(game)})));
+    prepare(show.narration ?? queue.map(game=>({text:instruction(game)})),show.cues);
     text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day+" • Good evening. The news has escaped. Catch it!");
     text("cue","GET READY");
     text("detail","Five rounds + boss");
@@ -81,6 +82,7 @@ function next(){
   game=queue.shift();
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
+  game.guide=createGuide(game);
   el("scene").hidden=false;
   const unit=MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   text("clock",game.seconds+"s");
@@ -148,7 +150,17 @@ export function broadcast(pose,now){
   }
   const out=detector.update(pose,now);
   const s=advance(out,now);
-  if(!game.announced && s.ready){
+  const help=game.guide(out,s,Boolean(pose),now);
+  if(help.warm) warmCue(help.warm);
+  if(help.say){
+    guideCue(help.say);
+    if(!game.stepsLoaded && s.ready){
+      stepDirections(game).forEach(warmCue);
+      game.stepsLoaded=true;
+    }
+    game.guided=true;
+  }
+  if(!game.announced && !game.guided && s.ready && !s.done){
     game.announced=true;
     speak(results.length);
   }
@@ -166,8 +178,13 @@ export function broadcast(pose,now){
   if(game.key==="beat") cue=(s.green?"🟢 ":"🟠 ")+cue;
   if(out.holding) cue="HOLD IT!";
   if(!s.ready) cue=out.calibrating?"STAND STILL":pose?"STEP BACK":"STEP IN";
+  if(game.guided && s.ready){
+    text("detail","Step by step");
+    if(game.key==="beat" && !s.green && out.step===move.say.length-1) cue="WAIT FOR GREEN";
+  }
   text("cue",cue);
   if(s.done){
+    if(game.guided) endGuide();
     results.push({game,won:s.won});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");
