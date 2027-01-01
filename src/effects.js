@@ -2,6 +2,7 @@
 import {audioOut,audioContext} from "./narrator.js";
 import {ARCADE_SOUNDS,hitSound,storySound,endingSound} from "../data/sounds.js";
 import {plan} from "./spectacle.js";
+import {attackTime,keyNote} from "./sound-design.js";
 
 const loaded=new WeakMap();
 
@@ -20,7 +21,8 @@ export async function preloadEffects(context=audioContext(),games=[]){
       const task=(async()=>{
         const response=await fetch(new URL(`../assets/sounds/${id}.mp3`,import.meta.url),{signal:AbortSignal.timeout(5000)});
         if(!response.ok) throw Error("Sound unavailable");
-        return context.decodeAudioData(await response.arrayBuffer());
+        const buffer=await context.decodeAudioData(await response.arrayBuffer());
+        return {buffer,attack:attackTime(buffer)};
       })();
       clips.set(id,task);
       try { clips.set(id,await task); } catch { clips.delete(id); }
@@ -30,15 +32,19 @@ export async function preloadEffects(context=audioContext(),games=[]){
   }));
 }
 
-function sample({context,to,wait},id,rate=1,gain=.46){
-  const buffer=loaded.get(context)?.get(id);
-  if(!buffer || typeof buffer.then==="function") return false;
+function sample({context,to,when,pan},id,rate=1,gain=.46){
+  const clip=loaded.get(context)?.get(id);
+  if(!clip?.buffer) return false;
   const source=context.createBufferSource(), level=context.createGain();
-  source.buffer=buffer;
+  source.buffer=clip.buffer;
   source.playbackRate.value=rate;
   level.gain.value=gain;
-  source.connect(level); level.connect(to);
-  source.start(context.currentTime+wait);
+  source.connect(level);
+  const stereo=pan && context.createStereoPanner?.();
+  if(stereo){ stereo.pan.value=pan; level.connect(stereo); stereo.connect(to); }
+  else level.connect(to);
+  source.onended=()=>{ source.disconnect?.(); level.disconnect?.(); stereo?.disconnect?.(); };
+  source.start(Math.max(context.currentTime,when-clip.attack/rate));
   return true;
 }
 
@@ -46,8 +52,8 @@ const LOUD=.3; // quieter than the host
 let noiseBuffer;
 
 /** A note that slides from one pitch to another. */
-function note({context,to,wait},at,from,until,length,{type="square",gain=1,wobble=0,rate=6}={}){
-  const o=context.createOscillator(), g=context.createGain(), t=context.currentTime+wait+at;
+function note({context,to,when},at,from,until,length,{type="square",gain=1,wobble=0,rate=6}={}){
+  const o=context.createOscillator(), g=context.createGain(), t=Math.max(context.currentTime,when+at);
   o.type=type;
   o.frequency.setValueAtTime(from,t);
   o.frequency.exponentialRampToValueAtTime(Math.max(20,until),t+length);
@@ -63,13 +69,13 @@ function note({context,to,wait},at,from,until,length,{type="square",gain=1,wobbl
   o.connect(g); g.connect(to); o.start(t); o.stop(t+length+.02);
 }
 /** A burst of filtered noise: cymbals, splats, whooshes. */
-function hiss({context,to,wait},at,length,from,until,{gain=1,type="bandpass",q=.8}={}){
+function hiss({context,to,when},at,length,from,until,{gain=1,type="bandpass",q=.8}={}){
   if(noiseBuffer?.sampleRate!==context.sampleRate){
     noiseBuffer=context.createBuffer(1,context.sampleRate,context.sampleRate);
     const data=noiseBuffer.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
   }
-  const s=context.createBufferSource(), f=context.createBiquadFilter(), g=context.createGain(), t=context.currentTime+wait+at;
+  const s=context.createBufferSource(), f=context.createBiquadFilter(), g=context.createGain(), t=Math.max(context.currentTime,when+at);
   s.buffer=noiseBuffer; s.loop=true;
   f.type=type; f.Q.value=q;
   f.frequency.setValueAtTime(from,t); f.frequency.exponentialRampToValueAtTime(until,t+length);
@@ -99,19 +105,42 @@ function fanfare(a,at){ [523,659,784,1047].forEach((f,i)=>note(a,at+i*.085,f,f,i
 function trombone(a,at){ [233,220,208].forEach((f,i)=>note(a,at+i*.24,f,f*.98,.22,{type:"sawtooth",gain:.5})); note(a,at+.72,196,175,.7,{type:"sawtooth",gain:.5,wobble:7}); }
 
 /** Never let a missing or blocked sound stop the game. */
-const safely=(play,a,wait=0)=>{ try { a??=audioOut(); if(a) play({context:a.context,to:a.to,wait:Math.max(0,wait)}); } catch { /* Silence is fine. */ } };
+const safely=(play,a,wait=0)=>{
+  try {
+    a??=audioOut();
+    if(!a) return;
+    const cue=typeof wait==="object" && wait ? wait : {wait};
+    const when=Number.isFinite(cue.audioTime)?cue.audioTime:a.context.currentTime+Math.max(0,cue.wait??0);
+    play({context:a.context,to:a.to,when,beatSeconds:cue.beatSeconds,key:cue.key,pan:cue.pan});
+  } catch { /* Silence is fine. */ }
+};
 
 export const sounds=Object.keys(ENDINGS);
 // `out` sends the sound somewhere else: the highlight reel records its own. `wait` is the time to the beat, in seconds.
 export const playTitle=(out,wait,game)=>safely(a=>{
+  if(a.beatSeconds && a.when-a.context.currentTime>=a.beatSeconds*.5){
+    // A little rolling fill leads into the title's impact on the beat.
+    hiss(a,-a.beatSeconds*.5,.08,1800,4800,{gain:.42});
+    hiss(a,-a.beatSeconds*.25,.06,2400,6500,{gain:.55});
+  }
   if(sample(a,storySound(game)) || sample(a,"newsflash")) return;
-  hiss(a,0,.3,300,3000); thump(a,.3,2); crash(a,.3);
+  const hit=a.beatSeconds?0:.3;
+  if(hit) hiss(a,0,.3,300,3000);
+  thump(a,hit,2); crash(a,hit);
 },out,wait);
 /** A successful beat adds a bright arcade reward; consecutive beats climb in pitch and intensity. */
 export const playGroove=(streak,out,wait)=>safely(a=>{
   if(streak<1) return;
   const level=Math.min(5,streak), gain=.28+level*.035;
   const combo=level>=3;
+  if(a.key && a.beatSeconds){
+    const degree=[0,1,2,4,7][level-1], step=a.beatSeconds/4, f=keyNote(a.key,degree);
+    note(a,0,f,f,Math.max(.075,step*.9),{type:"triangle",gain:gain*1.3});
+    const next=keyNote(a.key,degree+(combo?2:1));
+    note(a,step,next,next,Math.max(.09,step*1.4),{type:"triangle",gain:gain*1.1});
+    if(combo){ const top=keyNote(a.key,degree+4); note(a,step*2,top,top,step*1.5,{type:"triangle",gain}); }
+    return;
+  }
   if(sample(a,combo?"arcade-combo":"arcade-hit",up**(combo?level:(level-1)*2),gain)) return;
   if(combo && sample(a,"arcade-hit",up**((level-1)*2),gain)) return;
   const f=784*up**(Math.min(4,streak-1)*2);
@@ -119,7 +148,8 @@ export const playGroove=(streak,out,wait)=>safely(a=>{
 },out,wait);
 /** Each rep sounds higher than the one before. */
 export const playHit=(number,out,wait,game)=>safely(a=>{
-  if(sample(a,hitSound(game),1+Math.min(5,Math.max(0,number-1))*.045)) return;
+  const rate=a.beatSeconds?[.99,1.035,.975,1.06,1.015][(Math.max(1,number)-1)%5]:1+Math.min(5,Math.max(0,number-1))*.045;
+  if(sample(a,hitSound(game),rate)) return;
   const f=330*up**(Math.min(12,number)*2); thump(a,0,2); note(a,0,f,f*2,.13,{gain:.7}); hiss(a,0,.16,5000,1500,{gain:.7});
 },out,wait);
 export const playEnding=(name,won,out,wait,game)=>safely(a=>{
@@ -130,10 +160,30 @@ export const playEnding=(name,won,out,wait,game)=>safely(a=>{
     // Count every on-beat rep in the round, including the one that won it.
     const beats=Math.min(5,Math.max(0,game.onBeat??0));
     const perfect=beats>=2 && beats>=game.target;
-    const reward={...a,wait:a.wait+.06};
+    const reward={...a,when:a.when+(a.beatSeconds??.24)*.25,pan:0};
     const gain=.36+beats*.035;
+    if(a.key && a.beatSeconds){
+      const step=a.beatSeconds/4, octave=beats>=3?5:4;
+      [0,2,4,7].forEach((degree,i)=>{
+        const f=keyNote(a.key,degree,octave);
+        note(reward,i*step,f,f,step*(i===3?2.1:.85),{type:"triangle",gain:gain*1.3});
+      });
+      // The perfect-round resolution adds a tonic chord, using the track's mode.
+      if(perfect) for(const degree of [2,4]){
+        const f=keyNote(a.key,degree,octave);
+        note(reward,3*step,f,f,step*2.1,{type:"triangle",gain:gain*.8});
+      }
+      return;
+    }
     if(perfect && sample(reward,"arcade-perfect",1,gain)) return;
     if(sample(reward,"arcade-win",up**(beats/2),gain)) return;
     fanfare(a,.35);
   } else if(!themed) won?fanfare(a,.72):trombone(a,1);
 },out,wait);
+
+/** Three brief ticks in the final three beats, rising toward the last one. */
+export const playCountdown=(remaining,out,when)=>safely(a=>{
+  if(remaining<1 || remaining>3) return;
+  const f=a.key?keyNote(a.key,[7,4,0][remaining-1]):[1047,784,523][remaining-1];
+  note(a,0,f,f,.065,{type:"triangle",gain:.48});
+},out,when);

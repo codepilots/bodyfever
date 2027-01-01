@@ -84,6 +84,8 @@ The original cartoon sound effects in `assets/sounds/` were generated with OpenA
 
 Four original arcade reward sounds are driven by the player's rhythm. Consecutive moves on the beat sound progressively higher and more energetic, switching to a combo burst at three. Winning a round earns a victory flourish whose intensity grows with the number of timed moves, with a jackpot flourish when every target rep lands on the beat. Highlight reels replay the same feedback.
 
+The sound engine supports sample-clock beat cues, aligns the attack of recorded clips and synthesizes original scale-aware arcade rewards when the soundtrack supplies a confidently detected major or minor key. It also supports short transition fills, final-three-beat countdown ticks, small pitch variations, music accent ducking and stereo panning for the rhythm show and its reels.
+
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 
 ## Spoken show

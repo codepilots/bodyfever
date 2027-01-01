@@ -6,7 +6,7 @@ import recipes from "../data/minigames.json" with {type:"json"};
 import {WIN_SCENES,MISS_SCENES} from "../api/writer.js";
 
 globalThis.document??={getElementById:()=>({}),addEventListener(){}};
-const {preloadEffects,playGroove,playHit,playTitle,playEnding}=await import("../src/effects.js");
+const {preloadEffects,playGroove,playHit,playTitle,playEnding,playCountdown}=await import("../src/effects.js");
 
 test("every template and ending has safe, shipped sound options",async()=>{
   for(const key of [...Object.keys(recipes),"boss"]) assert.ok(TEMPLATE_SOUNDS[key]?.length,key);
@@ -25,6 +25,33 @@ test("every template and ending has safe, shipped sound options",async()=>{
   assert.equal(storySound({storySound:"airplane"}),"airplane");
   assert.equal(storySound({storySound:"https://example.invalid"}),"newsflash");
   assert.equal(endingSound("orbit",true,{big:{win:{sound:"tumble"}}}),"rocket");
+});
+
+test("tuned rewards and effects share the scheduled audio time",async t=>{
+  const sampleStarts=[], notes=[], pans=[];
+  const data=new Float32Array(4800); data.fill(.5,720,1200);
+  t.mock.method(globalThis,"fetch",async()=>new Response(Uint8Array.of(1)));
+  const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const context={currentTime:10,decodeAudioData:async()=>({sampleRate:48000,getChannelData:()=>data}),
+    createGain:()=>({gain:param(),connect(){}}),
+    createStereoPanner:()=>{ const node={pan:{},connect(){pans.push(node.pan.value);}}; return node; },
+    createBufferSource:()=>({playbackRate:{},connect(){},start(at){sampleStarts.push(at);}}),
+    createOscillator:()=>{ let hz; return {frequency:{setValueAtTime(f){hz=f;},exponentialRampToValueAtTime(){}},connect(){},start(at){notes.push({hz,at});},stop(){}}; }
+  };
+  const game={key:"launch",target:3,onBeat:3};
+  await preloadEffects(context,[game]);
+  const cue={audioTime:10.25,beatSeconds:.5,key:{root:9,minor:true},pan:.4}, out={context,to:{}};
+  playHit(1,out,cue,game);
+  assert.ok(Math.abs(sampleStarts[0]-(10.25-.015/.99))<1e-8);
+  assert.deepEqual(pans,[.4]);
+  playGroove(1,out,cue);
+  assert.deepEqual(notes.map(n=>n.at),[10.25,10.375]);
+  assert.ok(Math.abs(notes[0].hz-880)<1e-8);
+  playCountdown(1,out,cue);
+  assert.equal(notes.at(-1).at,10.25);
+  assert.ok(Math.abs(notes.at(-1).hz-1760)<1e-8);
+  playEnding("orbit",true,out,cue,game);
+  assert.deepEqual(notes.slice(-6).map(n=>n.at),[10.375,10.5,10.625,10.75,10.75,10.75]);
 });
 
 test("decoded effects play on the requested output and beat",async t=>{
