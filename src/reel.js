@@ -4,6 +4,7 @@
 import {createSpectacle,plan} from "./spectacle.js";
 import {playCountdown,playEnding,playGroove,playHit,playTitle,preloadEffects} from "./effects.js";
 import {SPARE,deck} from "./track.js";
+import {createRecorder} from "./reel-recorder.js";
 import {audioBeat,accentMusic,propPan} from "./sound-design.js";
 
 const ACTION=2.4, ENDING=2.8, COVER=1.8, CREDITS=2.8; // at least this many seconds
@@ -65,15 +66,17 @@ export function storyboard(scenes,bpm=SPARE.bpm){
   return {shots,length:at};
 }
 
-/** H.264 in MP4 is the most widely accepted, so it comes first. Some browsers cannot record AAC sound. */
-export function videoType(supported=type=>globalThis.MediaRecorder?.isTypeSupported(type)){
-  return ["video/mp4;codecs=avc1.42E01F,mp4a.40.2","video/mp4;codecs=avc1.42E01F,opus","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(t=>supported(t)) ?? null;
-}
-
 /** Plays the reel on `canvas` while recording it. Resolves to a video Blob. */
-export async function makeReel(canvas,{scenes,cover,credits,audio,track,onProgress=()=>{},signal}){
-  const type=videoType();
-  if(!type || !canvas.captureStream) throw Error("This browser cannot record video");
+export async function makeReel(canvas,options){
+  const ours={};
+  try { return await cut(canvas,options,ours); }
+  catch(error) {
+    // Our encoder failed halfway. The browser's own recorder may still manage.
+    if(!ours.used || options.signal?.aborted) throw error;
+    return cut(canvas,{...options,simple:true},ours);
+  }
+}
+async function cut(canvas,{scenes,cover,credits,audio,track,onProgress=()=>{},signal,simple},ours){
   canvas.width=720; canvas.height=1280;
   const puppet=document.createElement("canvas");
   puppet.width=puppet.height=SIZE;
@@ -92,10 +95,8 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,track,onProgre
     pen.drawImage(picture.image,0,0);
   };
 
-  const stream=canvas.captureStream(30);
-  if(audio) for(const track of audio.stream.getAudioTracks()) stream.addTrack(track);
-  const chunks=[], recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
-  recorder.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+  const recorder=await createRecorder(canvas,audio,{simple});
+  ours.used=Boolean(recorder.ours);
   if(scenes[0]) await load(scenes[0]);
   if(audio) await preloadEffects(audio.context,scenes.map(scene=>scene.game));
 
@@ -161,8 +162,8 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,track,onProgre
       };
       // Browsers stop drawing hidden pages, so stop the clock too.
       const look=()=>{
-        if(document.hidden){ hidden=performance.now(); hush(); if(recorder.state==="recording") recorder.pause(); }
-        else if(hidden){ began+=performance.now()-hidden; hidden=0; strike((performance.now()-began)/1000); if(recorder.state==="paused") recorder.resume(); }
+        if(document.hidden){ hidden=performance.now(); hush(); recorder.pause(); }
+        else if(hidden){ began+=performance.now()-hidden; hidden=0; strike((performance.now()-began)/1000); recorder.resume(); }
       };
       const tick=()=>{
         try {
@@ -177,28 +178,26 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,track,onProgre
           }
           if(index>=shots.length) return end(resolve);
           draw(shots[index],t-shots[index].at,cues);
+          recorder.frame(t);
           if(tune && !tune.closing && length-t<.7){ tune.closing=true; tune.level.gain.setTargetAtTime(0,audio.context.currentTime,.2); }
           onProgress(t/length,Math.ceil(length-t));
           frame=requestAnimationFrame(tick);
         } catch(error) { end(reject,error); }
       };
-      recorder.onerror=()=>end(reject,Error("The recording stopped"));
+      recorder.failed.catch(error=>end(reject,error));
       document.addEventListener("visibilitychange",look);
-      recorder.start(1000);
+      recorder.start();
       began=performance.now();
       strike(0);
       tick();
       if(document.hidden) look();
     });
-    await new Promise(resolve=>{ recorder.onstop=resolve; recorder.stop(); });
+    return await recorder.finish();
   } finally {
     hush();
-    if(recorder.state!=="inactive") recorder.stop();
-    stream.getTracks().forEach(track=>track.stop());
+    recorder.close();
     scenes.forEach(drop);
   }
-  if(!chunks.length) throw Error("The recording is empty");
-  return new Blob(chunks,{type:type.split(";")[0]});
 }
 
 /** Words to post with the reel. X gets a version that fits its limit. */

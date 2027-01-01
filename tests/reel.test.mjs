@@ -5,7 +5,8 @@ import {readFile} from "node:fs/promises";
 globalThis.document??={getElementById:()=>({}),addEventListener(){}};
 const {SHOWS,fit,plan}=await import("../src/spectacle.js");
 const {sounds}=await import("../src/effects.js");
-const {SITES,caption,post,storyboard,videoType}=await import("../src/reel.js");
+const {SITES,caption,post,storyboard}=await import("../src/reel.js");
+const {joinSound,recordsAac,videoType}=await import("../src/reel-recorder.js");
 const {headlineOf}=await import("../src/headline.js");
 const {WIN_SCENES,MISS_SCENES}=await import("../api/writer.js");
 
@@ -72,4 +73,17 @@ test("a replay's caption keeps the credit but is not called today's news",()=>{
   assert.match(words,/In the news that day/);
   assert.match(words,/Wikipedia contributors, CC BY-SA 4\.0/);
   assert.doesNotMatch(words,/today/);
+});
+
+test("only a browser that records AAC uses its own recorder by choice",()=>{
+  assert.equal(recordsAac(videoType(()=>true)),true);
+  assert.equal(recordsAac(videoType(t=>!t.includes("mp4a"))),false);
+  assert.equal(recordsAac(null),false);
+});
+test("recorded sound is joined, and made exactly as long as the picture",()=>{
+  const piece=(...v)=>[Float32Array.from(v),Float32Array.from(v.map(x=>-x))];
+  const pieces=[piece(1,2),piece(3,4)];
+  assert.deepEqual(joinSound(pieces,6).map(a=>[...a]),[[1,2,3,4,0,0],[-1,-2,-3,-4,-0,-0].map(x=>x+0)]);
+  assert.deepEqual([...joinSound(pieces,3)[0]],[1,2,3]);
+  assert.deepEqual([...joinSound([[Float32Array.of(5)]],1)[1]],[5]);
 });

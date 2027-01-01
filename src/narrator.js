@@ -173,7 +173,7 @@ export async function reelAudio(){
       const voice=context.createBufferSource();
       voice.buffer=buffer; voice.connect(to); voice.start();
     };
-    return {context,to,stream:tape.stream,say,close(){ to.disconnect(); limit.disconnect(); room.disconnect(); heard.disconnect(); }};
+    return {context,to,from:room,stream:tape.stream,say,close(){ to.disconnect(); limit.disconnect(); room.disconnect(); heard.disconnect(); }};
   } catch { return null; }
 }
 

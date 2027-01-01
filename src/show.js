@@ -17,7 +17,8 @@ import {propPan} from "./sound-design.js";
 import {headlineOf} from "./headline.js";
 import {createGroove} from "./groove.js";
 import {SPARE,createClock,createMusic,readTrack} from "./track.js";
-import {caption,createFilm,makeReel,post,videoType} from "./reel.js";
+import {caption,createFilm,makeReel,post} from "./reel.js";
+import {videoType} from "./reel-recorder.js";
 
 const el=id=>document.getElementById(id);
 const stage=el("stage"), button=el("daily"), strip=el("bulletin"), panel=el("broadcast");

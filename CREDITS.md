@@ -56,6 +56,11 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **Role:** in-browser body landmark detection (33 landmarks + 3D world landmarks) for the exercise detectors.
 - **Docs:** <https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker>
 
+### h264-mp4-encoder
+
+- **What it is:** makes the highlight reel (H.264 video, AAC sound) on the player's device, in browsers that cannot record AAC themselves.
+- **Package:** `h264-mp4-encoder` `2.1.0` by Trevor Sundberg, loaded from jsDelivr only when needed. **Licence:** MIT — <https://github.com/TrevorSundberg/h264-mp4-encoder>.
+
 ### three.js
 
 - **Package:** `three` `0.188.0`, loaded from jsDelivr. **Licence:** MIT.

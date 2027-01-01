@@ -57,7 +57,7 @@ See [CREDITS.md](CREDITS.md) for third-party libraries, models and data sources 
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licences: MediaPipe (`@mediapipe/tasks-vision`, Apache-2.0), pose models (Apache-2.0), three.js (MIT), face-api (MIT), Quaternius characters (CC0). Wikipedia summaries and their spoken adaptations remain under CC BY-SA 4.0.
+MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licences: MediaPipe (`@mediapipe/tasks-vision`, Apache-2.0), pose models (Apache-2.0), three.js (MIT), face-api (MIT), h264-mp4-encoder (MIT), Quaternius characters (CC0). Wikipedia summaries and their spoken adaptations remain under CC BY-SA 4.0.
 
 ## Daily edition
 
@@ -80,7 +80,7 @@ Saved shows stay in `.cache/` and are reused. When a feed has fewer than five su
 
 ### Highlight reel
 
-`src/reel.js` films the last moments of each round and the player's reaction, then cuts a 9:16 video in the browser with the headline, the punchline and the score. It shows the avatar unless the player chooses their camera picture in Settings, where it can also be turned off. Nothing is uploaded. On phones the post buttons open the share sheet with the video attached. On computers they save the video, copy a caption and open X, Instagram, YouTube or TikTok, because websites cannot attach a video to a post there.
+`src/reel.js` films the last moments of each round and the player's reaction, then cuts a 9:16 video in the browser with the headline, the punchline and the score. It shows the avatar unless the player chooses their camera picture in Settings, where it can also be turned off. Browsers that cannot record AAC sound, which X insists on, get their MP4 from h264-mp4-encoder on the same device (`src/reel-recorder.js`). Nothing is uploaded. On phones the post buttons open the share sheet with the video attached. On computers they save the video, copy a caption and open X, Instagram, YouTube or TikTok, because websites cannot attach a video to a post there.
 
 ### Sound effects
 
