@@ -427,3 +427,39 @@ a {
   letter-spacing: 0.08em;
   text-align: center;
 }
+
+.settings-button {
+  margin-left:auto; background:var(--panel); border:1px solid var(--line);
+  color:var(--ink); border-radius:8px; padding:10px 14px;
+  font:800 14px system-ui; cursor:pointer;
+}
+#settings-screen {
+  width:min(94vw,760px); max-height:92dvh; overflow:auto;
+  background:var(--bg); color:var(--ink); border:1px solid var(--line);
+  border-radius:16px; padding:24px; font:16px/1.45 system-ui,sans-serif;
+}
+#settings-screen::backdrop { background:#000b; backdrop-filter:blur(5px) }
+.settings-header { display:flex; align-items:center; justify-content:space-between; gap:16px }
+.settings-header h2 { margin:0; font-size:32px; letter-spacing:-.035em }
+#close-settings { background:var(--lime); color:#151221; border:0; padding:12px 22px; border-radius:8px; font:800 16px system-ui; cursor:pointer }
+.settings-intro,.settings-help { color:var(--muted); font-size:14px; margin:4px 0 12px }
+.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:20px; align-items:start }
+.settings-card { display:flex; flex-direction:column; gap:8px; padding:18px; border:1px solid var(--line); border-radius:12px; background:var(--panel) }
+.settings-card h3 { font-size:20px; margin:0 0 8px; color:var(--lime) }
+.settings-card label { font-weight:650; font-size:15px }
+#settings-screen select,#settings-screen input[type=color],#settings-screen .move-controls button {
+  width:100%; min-height:44px; padding:8px 10px; color:var(--ink);
+  background:#0b0d12; border:1px solid #565d70; border-radius:7px; font:inherit;
+}
+#settings-screen input[type=color] { padding:4px }
+.settings-check { display:flex; gap:10px; align-items:center; min-height:44px }
+.settings-check input { width:20px; height:20px; accent-color:var(--lime) }
+.settings-practice,.settings-card .camera-controls { display:flex; flex-direction:column; align-items:stretch; gap:8px; margin:0; font:inherit; color:var(--ink) }
+.settings-card .camera-controls[hidden], .settings-practice[hidden] { display:none }
+.settings-card .camera-controls select { max-width:none }
+.settings-card .videos { font-size:14px }
+@media(max-width:600px){
+  #settings-screen { width:100%; max-width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; padding:16px }
+  .settings-grid { grid-template-columns:1fr }
+  .settings-header { position:sticky; top:0; background:var(--bg); padding:8px 0; z-index:1 }
+}

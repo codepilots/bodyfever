@@ -1,3 +1,5 @@
+import {newsFeed} from "../src/news-feeds.js";
+import {selectTopics} from "./news-feeds.js";
 import {directions} from "../src/guidance.js";
 import {clipId} from "./speech.js";
 import {bulletin,lineup} from "../src/broadcast-script.js";
@@ -32,21 +34,21 @@ async function describe(titles) {
   const about=new Map(replies.flatMap(r=>r.value?.query?.pages ?? []).map(p=>[p.title,p.description]));
   // A title we know nothing about is left out too.
   return titles.filter(t=>safe(about.get(t)) && !/\bborn\b/i.test(about.get(t)))
-    .map(topic=>({topic,about:about.get(topic)}));
+    .map(topic=>({topic,about:about.get(topic),source:"trending"}));
 }
 
-async function topics(day) {
+async function topics(day,feed) {
   const date = new Date(day);
   date.setUTCDate(date.getUTCDate()-1);
   const path = date.toISOString().slice(0,10).replaceAll("-","/");
   const feeds = await Promise.allSettled([
-    read("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&page=Portal:Current_events")
-      .then(d=>eventTopics(d.parse.text).map(topic=>({topic,about:""}))),
-    read("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"+path)
+    feed==="trending"?[]:read("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&page=Portal:Current_events")
+      .then(d=>eventTopics(d.parse.text).map(topic=>({topic,about:"",source:"current"}))),
+    feed==="current"?[]:read("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"+path)
       .then(d=>describe([...new Set(d.items[0].articles.map(a=>a.article.replaceAll("_"," "))
         .filter(s=>!s.includes(":") && s!=="Main Page" && safe(s)))].slice(0,100))),
   ]);
-  return feeds.flatMap(f=>f.value ?? []);
+  return selectTopics(feeds.flatMap(f=>f.value ?? []),feed);
 }
 
 // Without Gemini the show still runs, with shipped art and no news.
@@ -63,12 +65,13 @@ function local(day,library) {
   });
 }
 
-export async function programme(day,key,{library,log,options}={}) {
+export async function programme(day,key,{library,log,options,feed:requestedFeed}={}) {
+  const feed=newsFeed(requestedFeed);
   library ??= await openLibrary();
   let rows;
   if(key) {
     try {
-      const headlines=await topics(day);
+      const headlines=await topics(day,feed);
       if(headlines.length<5) throw Error("Too few topics");
       rows=await direct({key,headlines,library,log,options});
     } catch(error) { log?.("Local edition: "+error.message); }
@@ -78,7 +81,7 @@ export async function programme(day,key,{library,log,options}={}) {
   const games=(rows ?? local(day,library)).map((game,i)=>({...game,goal:rules[game.key].goal,seconds:13-i,
     prop:picture(game.prop),backdrop:picture(game.backdrop)}));
   const press=library.search("backdrop","printing newspaper press",1)[0];
-  return {version:2,day,live,games,...(press && {press:picture(press)})};
+  return {version:2,day,feed,live,games,...(press && {press:picture(press)})};
 }
 
 const cacheDir = new URL("../.cache/", import.meta.url);
@@ -86,13 +89,15 @@ const cacheDir = new URL("../.cache/", import.meta.url);
 // A live programme is good for its whole day, so keep it on disk and don't ask
 // Gemini again. Fallback programmes are never saved. Disk errors are ignored:
 // a read-only host just goes without the cache.
-export async function cachedProgramme(day,key,{dir=cacheDir,make=programme,log}={}) {
-  const file=new URL(`daily-${day}.json`,dir);
+export async function cachedProgramme(day,key,{dir=cacheDir,make=programme,log,feed:requestedFeed}={}) {
+  const feed=newsFeed(requestedFeed);
+  const suffix=feed==="mixed"?"":"-"+feed;
+  const file=new URL(`daily-${day}${suffix}.json`,dir);
   try {
     const saved=JSON.parse(await readFile(file,"utf8"));
-    if(saved.version===2 && saved.day===day && saved.live && saved.games?.length===5) return saved;
+    if(saved.version===2 && saved.day===day && (saved.feed ?? "mixed")===feed && saved.live && saved.games?.length===5) return {...saved,feed};
   } catch { /* Nothing usable saved yet. */ }
-  const show=await make(day,key,{log});
+  const show={...await make(day,key,{log,feed}),feed};
   if(show.live) {
     try {
       await mkdir(dir,{recursive:true});
@@ -140,13 +145,15 @@ export async function narrate(show) {
 
 // Coalesce concurrent requests and retry failed editions after 15 minutes.
 const log=message=>console.log("newsroom: "+message);
-let cache;
-export async function currentShow() {
+const cache=new Map();
+export async function currentShow(requestedFeed) {
+  const feed=newsFeed(requestedFeed);
   const day=new Date().toISOString().slice(0,10);
-  if(cache?.day!==day || Date.now()>=cache.retry) {
-    cache={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log}).then(narrate)};
+  let entry=cache.get(feed);
+  if(entry?.day!==day || Date.now()>=entry.retry) {
+    entry={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log,feed}).then(narrate)};
+    cache.set(feed,entry);
   }
-  const entry=cache;
   const show=await entry.promise;
   if(!show.live && entry.retry===Infinity) entry.retry=Date.now()+900000;
   return show;
@@ -154,7 +161,8 @@ export async function currentShow() {
 
 export default async function daily(req,res) {
   if(req.method!=="GET") return res.writeHead(405).end();
-  const show=await currentShow();
+  const feed=new URL(req.url,"http://localhost").searchParams.get("feed");
+  const show=await currentShow(feed);
   res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"public, max-age=60, s-maxage=300"});
   res.end(JSON.stringify(show));
 }

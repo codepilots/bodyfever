@@ -21,12 +21,13 @@
       <header class="bar">
         <h1 class="logo">BODY<span>FEVER</span></h1>
         <p class="tag">webcam fitness microgames</p>
+        <button id="open-settings" class="settings-button" type="button">⚙ Settings</button>
       </header>
 
       <div id="newsbar">
         <button type="button" id="daily" disabled>PLAY DAILY SHOW</button>
         <span id="bulletin" hidden><b>BF NEWS</b> <span id="ticker" aria-live="polite"></span></span>
-        <span id="teaser">Five stories. One boss. Start the camera to play.</span>
+        <span id="teaser"><strong id="feed-label">Mixed news</strong> · Five stories. One boss.</span>
       </div>
       <section class="stage" id="stage">
         <canvas id="field" aria-hidden="true"></canvas>
@@ -89,7 +90,7 @@
               Pick a move, get yourself in frame and beat the target. Only do moves that feel comfortable.
             </p>
             <button id="start-btn" type="button">START CAMERA</button>
-            <p class="gate-status" id="gate-status">Camera stays on this device. Your avatar’s body is guessed there too; change it below any time.</p>
+            <p class="gate-status" id="gate-status">Camera stays on this device. Your avatar’s body is guessed there too; change it in Settings any time.</p>
             <p class="gate-error" id="gate-error" role="alert"></p>
           </div>
         </div>
@@ -108,43 +109,70 @@
           <p>Wikipedia contributors, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Summaries adapted for speech.</p>
         </details>
       </article>
-      <div class="move-controls">
-        <label>Move <select id="move-select"></select></label>
-        <button id="next-btn" type="button">RANDOM MOVE</button>
-        <button id="seated-btn" type="button">SEATED MOVES</button>
-        <button id="all-btn" type="button" hidden>SHOW ALL MOVES</button>
-        <a id="move-link" target="_blank" rel="noopener">About this move (NHS)</a>
-      </div>
-      <details class="videos">
-        <summary>NHS videos</summary>
-        <ul id="video-list"></ul>
-      </details>
-
-      <div class="move-controls">
-        <label>Avatar
-          <select id="body-select">
-            <option value="auto">Auto guess</option>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
-          </select>
-        </label>
-        <label>Hair <select id="hair-select"></select></label>
-        <label>Hair colour <input id="hair-color" type="color" value="#3b2418" /></label>
-        <label>Skin
-          <select id="skin-select">
-            <option value="#f2c9a8">Tone 1</option>
-            <option value="#dba47c">Tone 2</option>
-            <option value="#c68a63" selected>Tone 3</option>
-            <option value="#9a6340">Tone 4</option>
-            <option value="#6b422b">Tone 5</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="camera-controls" id="camera-controls" hidden>
-        <label id="camera-field" hidden>Camera <select id="camera-select"></select></label>
-        <label id="zoom-field" hidden>Zoom <input id="zoom" type="range" /></label>
-      </div>
+      <dialog id="settings-screen" aria-labelledby="settings-heading">
+        <header class="settings-header">
+          <h2 id="settings-heading">Settings</h2>
+          <button type="button" id="close-settings">Done</button>
+        </header>
+        <p class="settings-intro">Your choices are saved on this browser.</p>
+        <div class="settings-grid">
+          <section class="settings-card">
+            <h3>Daily show</h3>
+            <label for="news-feed">News feed</label>
+            <select id="news-feed"></select>
+            <p class="settings-help">Choose the stories for your next show.</p>
+            <label class="settings-check"><input type="checkbox" id="settings-sound" checked> Spoken news and directions</label>
+          </section>
+          <section class="settings-card">
+            <h3>Avatar</h3>
+            <label for="body-select">Body</label>
+            <select id="body-select">
+              <option value="auto">Auto guess</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+            <label for="hair-select">Hair</label>
+            <select id="hair-select"></select>
+            <label for="hair-color">Hair colour</label>
+            <input id="hair-color" type="color" value="#3b2418" />
+            <label for="skin-select">Skin</label>
+            <select id="skin-select">
+              <option value="#f2c9a8">Tone 1</option>
+              <option value="#dba47c">Tone 2</option>
+              <option value="#c68a63" selected>Tone 3</option>
+              <option value="#9a6340">Tone 4</option>
+              <option value="#6b422b">Tone 5</option>
+            </select>
+          </section>
+          <section class="settings-card">
+            <h3>Practice</h3>
+            <label for="practice-mode">Available movements</label>
+            <select id="practice-mode">
+              <option value="all">All moves</option>
+              <option value="seated">Seated moves</option>
+              <option value="head">Head and shoulders only</option>
+            </select>
+            <div class="move-controls settings-practice">
+              <label for="move-select">Move</label>
+              <select id="move-select"></select>
+              <button id="next-btn" type="button">Random move</button>
+              <a id="move-link" target="_blank" rel="noopener">About this move (NHS)</a>
+            </div>
+            <details class="videos">
+              <summary>NHS videos</summary>
+              <ul id="video-list"></ul>
+            </details>
+          </section>
+          <section class="settings-card">
+            <h3>Camera</h3>
+            <p class="settings-help">Start the camera to see the available devices and zoom controls.</p>
+            <div class="camera-controls" id="camera-controls" hidden>
+              <label id="camera-field" hidden>Camera <select id="camera-select"></select></label>
+              <label id="zoom-field" hidden>Zoom <input id="zoom" type="range" /></label>
+            </div>
+          </section>
+        </div>
+      </dialog>
 
       <footer class="foot">
         <a href="https://en.wikipedia.org/wiki/Portal:Current_events">Wikipedia contributors, CC BY-SA 4.0</a> · Wikimedia pageviews (CC0)<br />

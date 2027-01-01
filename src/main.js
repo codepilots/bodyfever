@@ -1,3 +1,5 @@
+import { settings, saveSettings } from "./settings.js";
+import { NEWS_FEEDS } from "./news-feeds.js";
 import { movementCue } from "./guidance.js";
 import { broadcast, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
@@ -36,8 +38,6 @@ const els = {
   offer: $("offer"),
   offerYes: $("offer-yes"),
   offerNo: $("offer-no"),
-  all: $("all-btn"),
-  seated: $("seated-btn"),
   offerSeated: $("offer-seated"),
   bodySelect: $("body-select"),
   hairSelect: $("hair-select"),
@@ -49,6 +49,20 @@ const els = {
   zoomField: $("zoom-field"),
   zoom: $("zoom"),
 };
+
+const saved=settings();
+const settingsDialog=$("settings-screen");
+const feedSelect=$("news-feed");
+feedSelect.replaceChildren(...Object.entries(NEWS_FEEDS).map(([id,label])=>new Option(label,id)));
+feedSelect.value=saved.feed;
+function updateFeed(){
+  const feed=saveSettings({feed:feedSelect.value}).feed;
+  $("feed-label").textContent=NEWS_FEEDS[feed];
+}
+feedSelect.addEventListener("change",updateFeed);
+updateFeed();
+$("open-settings").onclick=()=>settingsDialog.showModal();
+$("close-settings").onclick=()=>settingsDialog.close();
 
 let detector = null;
 let move = null;
@@ -85,8 +99,16 @@ els.hairSelect.replaceChildren(
   new Option("Match avatar", ""),
   ...HAIR_STYLES.map((s) => new Option(s[0].toUpperCase() + s.slice(1), s)),
 );
+els.bodySelect.value=saved.body;
+els.hairSelect.value=saved.hair;
+els.hairColor.value=saved.hairColor;
+els.skinSelect.value=saved.skin;
 for (const el of [els.bodySelect, els.hairSelect, els.hairColor, els.skinSelect]) {
-  el.addEventListener("input", applyLook);
+  el.addEventListener("input",()=>{
+    saveSettings({body:els.bodySelect.value,hair:els.hairSelect.value,
+      hairColor:els.hairColor.value,skin:els.skinSelect.value});
+    applyLook();
+  });
 }
 els.moveSelect.addEventListener("change", () => selectMove(els.moveSelect.value));
 els.next.addEventListener("click", () => {
@@ -142,21 +164,17 @@ function showCamera() {
 
 els.offerYes.addEventListener("click", () => limitMoves(HEAD_AND_SHOULDERS));
 els.offerSeated.addEventListener("click", () => limitMoves(SEATED));
-els.seated.addEventListener("click", () => limitMoves(SEATED));
 els.offerNo.addEventListener("click", () => {
   offerDeclined = true;
   els.offer.hidden = true;
 });
-els.all.addEventListener("click", () => {
-  offerDeclined = false;
-  limitMoves(Object.keys(MOVES));
-});
-
 function limitMoves(ids) {
   allowed = ids;
+  const mode=ids===SEATED?"seated":ids===HEAD_AND_SHOULDERS?"head":"all";
+  $("practice-mode").value=mode;
+  saveSettings({practiceMode:mode});
   els.offer.hidden = true;
-  els.all.hidden = ids.length === Object.keys(MOVES).length;
-  els.seated.hidden = ids === SEATED;
+  if(mode==="all") offerDeclined=false;
   markAllowed();
   if (!ids.includes(moveId)) selectMove(ids[0]);
 }
@@ -183,11 +201,18 @@ function checkCloseUp(landmarks) {
   els.offer.hidden = limited || offerDeclined || performance.now() - closeSince < CLOSE_UP_MS;
 }
 
-selectMove("squat");
+$("practice-mode").addEventListener("change",()=>{
+  const mode=$("practice-mode").value;
+  limitMoves(mode==="seated"?SEATED:mode==="head"?HEAD_AND_SHOULDERS:Object.keys(MOVES));
+});
+const initialMode=saved.practiceMode;
+limitMoves(initialMode==="seated"?SEATED:initialMode==="head"?HEAD_AND_SHOULDERS:Object.keys(MOVES));
+selectMove(allowed.includes(saved.practiceMove)?saved.practiceMove:allowed[0]);
 loadMoveList().catch((err) => console.error("[bodyfever] move list failed", err));
 
 function selectMove(id) {
   moveId = id;
+  saveSettings({practiceMove:id});
   move = MOVES[id];
   detector = createMoveDetector(move);
   els.moveSelect.value = id;
@@ -256,7 +281,12 @@ async function start() {
       drawing = new poseModule.DrawingUtils(els.canvas.getContext("2d"));
     }
     setGateStatus("Requesting camera…");
-    await openCamera();
+    const device=settings().camera;
+    try { await openCamera(device || undefined); }
+    catch(err){
+      if(!device || !["NotFoundError","OverconstrainedError"].includes(err.name)) throw err;
+      await openCamera();
+    }
     detector.reset();
     showCamera();
     loadAvatar();
@@ -309,10 +339,10 @@ async function switchCamera() {
 
 async function showCameraControls() {
   const track = stream.getVideoTracks()[0];
-  const settings = track.getSettings();
+  const cameraSettings = track.getSettings();
 
   // Selfie view is mirrored; a rear camera should not be.
-  els.stage.classList.toggle("rear", settings.facingMode === "environment");
+  els.stage.classList.toggle("rear", cameraSettings.facingMode === "environment");
 
   const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(
     (d) => d.kind === "videoinput" && d.deviceId,
@@ -320,8 +350,9 @@ async function showCameraControls() {
   els.cameraSelect.replaceChildren(
     ...cameras.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId)),
   );
-  els.cameraSelect.value = settings.deviceId;
-  els.cameraField.hidden = cameras.length < 2;
+  els.cameraSelect.value = cameraSettings.deviceId;
+  saveSettings({camera:cameraSettings.deviceId ?? ""});
+  els.cameraField.hidden = cameras.length===0;
 
   const zoom = track.getCapabilities?.().zoom;
   els.zoomField.hidden = !zoom || zoom.max <= zoom.min;
@@ -329,8 +360,9 @@ async function showCameraControls() {
     els.zoom.min = zoom.min;
     els.zoom.max = zoom.max;
     els.zoom.step = zoom.step || 0.1;
-    els.zoom.value = zoom.min; // start as wide as the camera goes
-    await setZoom(zoom.min);
+    const value=Math.min(zoom.max,Math.max(zoom.min,settings().zoom ?? zoom.min));
+    els.zoom.value=value;
+    await setZoom(Number(els.zoom.value));
   }
 
   els.controls.hidden = els.cameraField.hidden && els.zoomField.hidden;
@@ -339,6 +371,7 @@ async function showCameraControls() {
 async function setZoom(value) {
   try {
     await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: value }] });
+    saveSettings({zoom:value});
   } catch (err) {
     console.warn("[bodyfever] zoom failed", err);
   }

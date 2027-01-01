@@ -1,3 +1,5 @@
+import {settings} from "./settings.js";
+import {NEWS_FEEDS} from "./news-feeds.js";
 import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {createGuide,directions} from "./guidance.js";
 import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
@@ -40,7 +42,7 @@ function controls(active){
   else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
   stage.classList.toggle("on-air",active);
   panel.hidden=!active;
-  el("move-select").closest(".move-controls").hidden=active;
+  el("open-settings").disabled=active;
   for(const id of ["move-select","next-btn"]) el(id).disabled=active;
   button.textContent=active?"EXIT SHOW":"PLAY DAILY SHOW";
 }
@@ -72,8 +74,11 @@ button.onclick=async()=>{
   el("scene").hidden=true;
   text("detail","Tuning in…");
   const current=request=new AbortController();
+  const feed=settings().feed;
+  const feedLabel=NEWS_FEEDS[feed];
+  text("audio-title","Preparing "+feedLabel);
   try {
-    const response=await fetch("/api/daily",{signal:current.signal});
+    const response=await fetch("/api/daily?"+new URLSearchParams({feed}),{signal:current.signal});
     if(!response.ok) throw Error();
     show=await response.json();
     if(current!==request || current.signal.aborted) return;
@@ -88,8 +93,8 @@ button.onclick=async()=>{
       ...directions(round),show.narration[i].win,show.narration[i].miss
     ]));
     const supplied=new Map((show.cues ?? []).map(clip=>[clip.text,clip]));
-    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}));
-    text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day);
+    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}),feed);
+    text("ticker",(show.live?feedLabel:"LOCAL EDITION · "+feedLabel+" unavailable")+" • "+show.day);
     await prepareAudio(current);
   } catch {
     if(current.signal.aborted) return;
@@ -113,10 +118,11 @@ async function prepareAudio(current){
   if(current!==request || current.signal.aborted || result.aborted) return;
   text("audio-title",result.missing?"Some speech is unavailable":"Ready to play!");
   const fallback=Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  text("audio-note",result.missing
+  const unavailable=show.live?"":"Live "+NEWS_FEEDS[show.feed ?? settings().feed]+" is unavailable. This is a local edition. ";
+  text("audio-note",unavailable+(result.missing
     ?fallback?"Retry the missing clips, or start with your device’s voice for those lines."
       :"Retry the missing clips, or start with on-screen instructions for those lines."
-    :"All speech is downloaded and decoded. Tap start when you're ready.");
+    :"All speech is downloaded and decoded. Tap start when you're ready."));
   text("audio-start",result.missing?(fallback?"START WITH DEVICE VOICE":"START WITH MISSING AUDIO"):"START SHOW");
   el("audio-start").hidden=false;
   el("audio-retry").hidden=!result.missing;
@@ -194,7 +200,7 @@ function paper(){
   const wins=results.slice(0,5).filter(x=>x.won);
   const boss=results.slice(5).every(x=>x.won);
   const best=wins[0]?.game ?? results[0].game;
-  text("dateline",show.day+" • "+(show.live?"Daily":"Local")+" edition • "+wins.length+"/5 wins");
+  text("dateline",show.day+" • "+(show.live?NEWS_FEEDS[show.feed ?? settings().feed]:"Local edition")+" • "+wins.length+"/5 wins");
   text("headline",boss?"Local hero breaks the news machine":wins.length?
     best.title+" steals the show":"Underdog demands a recount");
   frontPage(best);

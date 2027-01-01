@@ -67,7 +67,7 @@ Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs th
 3. If nothing in the art library fits, `draw_art` asks Gemini to draw it as a short list of flat shapes in the house style (`api/style.js`). The director is shown a picture of the result and can ask for another.
 4. Every tool checks its input, and refusals go back to the director to fix. Model output is only ever data and is never executed.
 
-The art library is `data/library.json` (shipped, drawn by Gemini and checked by eye) plus new drawings from published shows in the ignored `.cache/library/`. Shows are saved per UTC day, and the local server prepares them before anyone asks. No camera data is sent. Without a key, or if the loop fails, the game plays a labelled local edition with shipped art.
+The art library is `data/library.json` (shipped, drawn by Gemini and checked by eye) plus new drawings from published shows in the ignored `.cache/library/`. Shows are saved per UTC day and selected news feed, and the local server prepares the default mixed edition before anyone asks. No camera data is sent. Without a key, or if the loop fails, the game plays a labelled local edition with shipped art.
 
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 
@@ -77,4 +77,11 @@ Play Daily Show enters fullscreen where supported. Use **Repeat** to hear the cu
 
 The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues and news. Current Events summaries and short article introductions or descriptions come from Wikipedia contributors, CC BY-SA 4.0. Pageview topics are identified as trending. The results include transcripts and source links. Local fallback editions contain movement cues only.
 
-Serve both `GET /api/daily` and `GET /api/speech?id=…` with the same server environment. Only scripts from the day's programme can be synthesized. WAVs are keyed by model, voice, style and text. The server shares concurrent requests and reuses clips in memory and in the ignored `.cache/speech/` directory. Persistent reuse across restarts requires a writable persistent disk. Browser caching and Web Audio handle playback. Before the first round, the show downloads and decodes all introductions, directions and possible endings on the player's device. A second tap starts playback, and failed clips can be retried individually or played with the browser's fallback voice. If a clip is unavailable or late, the browser's speech synthesis reads the script when supported.
+Serve both `GET /api/daily?feed=…` and `GET /api/speech?id=…&feed=…` with the same server environment. Only scripts from the day's programme can be synthesized. WAVs are keyed by model, voice, style and text. The server shares concurrent requests and reuses clips in memory and in the ignored `.cache/speech/` directory. Persistent reuse across restarts requires a writable persistent disk. Browser caching and Web Audio handle playback. Before the first round, the show downloads and decodes all introductions, directions and possible endings on the player's device. A second tap starts playback, and failed clips can be retried individually or played with the browser's fallback voice. If a clip is unavailable or late, the browser's speech synthesis reads the script when supported.
+
+
+## Settings
+
+Open **Settings** to choose Mixed news, Current events, Trending on Wikipedia, Science & technology, Sport, or Culture & entertainment. Subject feeds filter the titles and descriptions from the same Wikimedia sources before the newsroom selects games. Each feed has a separate saved daily edition. If the selected feed lacks five suitable stories or generation fails, the loading screen identifies the local fallback.
+
+The news feed, avatar appearance, sound, camera and zoom, practice move and practice mode are saved in browser local storage. Camera IDs and appearance choices stay on the device. The game's speech cache is shared across editions by clip content.

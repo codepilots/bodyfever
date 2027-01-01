@@ -1,9 +1,12 @@
+import { settings, saveSettings } from "./settings.js";
 // Unlock audio from the show button. Decode ahead so exercise cues start promptly.
 let context, source, utterance, current, clips=[], session, deadline=0;
-let muted=false;
+let muted=settings().muted;
+let feed="mixed";
 let cues=new Map(), playlist=[];
 const sound=document.getElementById("sound");
 const replay=document.getElementById("repeat");
+const settingSound=document.getElementById("settings-sound");
 
 function stop(){
   if(source){
@@ -70,7 +73,7 @@ export async function preload(onProgress){
         controller.signal.addEventListener("abort",abort,{once:true});
         const timeout=setTimeout(abort,45000);
         try {
-          const response=await fetch("/api/speech?id="+encodeURIComponent(clip.id),{signal:fetchController.signal});
+          const response=await fetch("/api/speech?"+new URLSearchParams({id:clip.id,feed}),{signal:fetchController.signal});
           if(!response.ok) throw Error("Speech unavailable");
           clip.buffer=await context.decodeAudioData(await response.arrayBuffer());
         } finally {
@@ -100,7 +103,8 @@ export function endGuide(){
   replay.disabled=true;
 }
 
-export function prepare(lines,steps=[]){
+export function prepare(lines,steps=[],selectedFeed="mixed"){
+  feed=selectedFeed;
   cues=new Map(steps.map(clip=>[clip.text,{...clip}]));
   clips=lines.map(line=>({...line}));
   // Decode each unique clip once, including framing and both possible outcomes.
@@ -144,16 +148,21 @@ export function speaking(){
   return Boolean(source || utterance) && performance.now()<deadline;
 }
 
-sound.onclick=()=>{
-  muted=!muted;
+function updateSound(){
   sound.textContent=muted?"Sound off":"Sound on";
-  sound.setAttribute("aria-pressed",String(!muted));
-  if(muted){
-    stop();
-  } else {
-    resumeAudio().then(play);
-  }
-};
+  sound.setAttribute?.("aria-pressed",String(!muted));
+  if(settingSound) settingSound.checked=!muted;
+}
+function setMuted(value){
+  muted=value;
+  saveSettings({muted});
+  updateSound();
+  if(muted) stop();
+  else resumeAudio().then(play);
+}
+updateSound();
+sound.onclick=()=>setMuted(!muted);
+if(settingSound) settingSound.onchange=()=>setMuted(!settingSound.checked);
 replay.onclick=()=>{
   if(muted) sound.click();
   else resumeAudio().then(play);
