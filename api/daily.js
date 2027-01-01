@@ -51,12 +51,14 @@ async function topics(day,feed) {
   return selectTopics(feeds.flatMap(f=>f.value ?? []),feed);
 }
 
+export const localGames=["launch/squat","freeze/chest-stretch","beat/march-on-the-spot","reel/biceps-curls",
+    "race/knee-lifts","balance/posture","press/mini-squats","charge/shoulder-rolls",
+    "smash/pull-up","inflate/biceps-curls","dodge/knee-bends","stack/wide-squat"];
+
 // Without Gemini the show still runs, with shipped art and no news.
 function local(day,library) {
   const offset=Math.floor(Date.parse(day)/86400000);
-  const defaults=["launch/squat","freeze/chest-stretch","beat/march-on-the-spot","reel/biceps-curls",
-    "race/knee-lifts","balance/posture","press/mini-squats","charge/shoulder-rolls",
-    "smash/pull-up","inflate/biceps-curls","dodge/knee-bends","stack/wide-squat"];
+  const defaults=localGames;
   const pick=(type,i)=>{ const all=library.all(type); return all[(offset+i)%all.length]; };
   return Array.from({length:5},(_,i)=>{
     const [key,move]=defaults[(offset+i)%defaults.length].split("/"), prop=pick("prop",i);
