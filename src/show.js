@@ -265,6 +265,9 @@ function animate(s,out){
   text("detail",exerciseName(game));
 }
 
+/** The round being played, or null between rounds. */
+export const currentRound=()=>game?.introUntil?null:game;
+
 export function broadcast(pose,now,landmarks){
   button.disabled=!stage.classList.contains("live");
   if(!playing || !queue || now<waiting) return;
@@ -301,6 +304,7 @@ export function broadcast(pose,now,landmarks){
     const why=s.won?"":reason(game);
     showEffort({});
     closeup.hide();
+    game.won=s.won;
     results.push({game,won:s.won,why});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");

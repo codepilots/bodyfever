@@ -3,6 +3,7 @@
 import daily, { currentShow } from '../api/daily.js';
 import shows from "../api/shows.js";
 import speech, { prepareSpeech } from "../api/speech.js";
+import { saveRecording } from './recordings.mjs';
 import { createServer as httpServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,6 +53,7 @@ async function handle(req, res) {
     if (path === '/api/daily') return await daily(req, res);
     if (path === '/api/shows') return await shows(req, res);
     if (path === '/api/speech') return await speech(req, res);
+    if (path === '/api/recording') return await saveRecording(req, res); // testing only, not part of the public app
     const file = resolve(root, `.${path.endsWith('/') ? `${path}index.html` : path}`);
     // Never serve dotfiles (.git, .env, .certs) or anything outside the project.
     const hidden = file.slice(root.length).split(sep).some((part) => part.startsWith('.'));

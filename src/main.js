@@ -1,7 +1,7 @@
 import { settings, saveSettings } from "./settings.js";
 import { NEWS_FEEDS } from "./news-feeds.js";
 import { movementCue, tipText } from "./guidance.js";
-import { broadcast, renderShow } from "./show.js";
+import { broadcast, currentRound, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
 
@@ -12,6 +12,7 @@ import { createPoseLandmarker } from "./pose.js";
 import { framingHint } from "./framing.js";
 import { createCloseup } from "./closeup.js";
 import { createMoveDetector } from "./detectors.js";
+import { createOutbox, createRecorder } from "./recorder.js";
 import { HEAD_AND_SHOULDERS, MOVES, SEATED, isVideo } from "./moves.js";
 import { readPose } from "./signals.js";
 
@@ -450,6 +451,36 @@ function setGateError(text) {
 }
 
 const closeup = createCloseup($("closeup"));
+
+// Movement recordings for testing: joint positions, never pictures.
+const outbox = createOutbox(({ saved, kept }) => {
+  $("record-status").textContent = [saved && `${saved} saved to the test server.`, kept && `${kept} ready to download.`].filter(Boolean).join(" ");
+  $("record-download").hidden = !kept;
+});
+const recorder = createRecorder(outbox.save);
+let recording = settings().record;
+$("record-moves").checked = recording;
+$("rec-sign").hidden = !recording;
+$("record-moves").addEventListener("change", () => {
+  recording = $("record-moves").checked;
+  saveSettings({ record: recording });
+  $("rec-sign").hidden = !recording;
+  if (!recording) recorder.finish("stopped");
+});
+$("record-download").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(outbox.kept)], { type: "application/json" }));
+  link.download = "bodyfever-moves.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+});
+
+function record(key, info, landmarks, world, out, now) {
+  if (!recording) return;
+  const { videoWidth: w, videoHeight: h } = els.video;
+  recorder.add(key, { ...info, aspect: w / h, camera: `${w}x${h}` }, { landmarks, world, out, now });
+}
+
 let trackedPoints;
 // Match object-fit:contain and the camera mirror while the model loads.
 function cameraAnchors() {
@@ -508,9 +539,15 @@ function loop() {
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
   trackedPoints=landmarks;
+  const world = result.worldLandmarks?.[0];
+  const game = currentRound();
   const round = broadcast(pose, performance.now(), landmarks);
   if (els.stage.classList.contains("on-air")) {
-    updateView(landmarks, result.worldLandmarks?.[0], Boolean(landmarks) && (round?.visible ?? true));
+    updateView(landmarks, world, Boolean(landmarks) && (round?.visible ?? true));
+    if (game && round) {
+      record(game, { where: "show", game: game.title, key: game.key, move: game.move, target: game.target }, landmarks, world, round, now);
+      if (game.won !== undefined) recorder.finish(game.won ? "won" : "missed");
+    }
     return;
   }
   const out = detector.update(pose, performance.now());
@@ -519,6 +556,7 @@ function loop() {
   showProgress(out, Boolean(landmarks), landmarks);
   closeup.update({ id: moveId, move, picture: video, landmarks, out, now, stuck: out.stuck && !out.done,
     aspect: canvas.width / canvas.height, mirror: !els.stage.classList.contains("rear") });
+  record(detector, { where: "practice", move: moveId, target: move.target }, landmarks, world, out, now);
   checkCloseUp(landmarks);
 }
 

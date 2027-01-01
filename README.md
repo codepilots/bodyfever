@@ -34,6 +34,7 @@ No build step — ES modules and a Node.js 22.13+ server. Camera access requires
 npm start          # Node.js local server on port 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
+npm run replay        # list test recordings; add "-- last" to step through the newest
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
 npm run deploy:tailnet      # same server, shared with your own Tailscale devices on port 8446
 npm run deploy:tailnet:off  # stop sharing
@@ -81,6 +82,10 @@ The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues 
 
 Serve both `GET /api/daily?feed=…` and `GET /api/speech?id=…&feed=…` with the same server environment. Only scripts from the day's programme can be synthesized. Lines that never change (directions, boss rounds and the local edition) are recorded once with `npm run speech` and shipped in `assets/speech/`. The rest of each day's lines are recorded a few at a time in one request, cut apart at the pauses, and listened back to by Gemini, so a show needs about four speech requests instead of forty. WAVs are keyed by model, voice, style and text. The server shares concurrent requests and reuses clips in memory and in the ignored `.cache/speech/` directory. Persistent reuse across restarts requires a writable persistent disk. Browser caching and Web Audio handle playback. Before the first round, the show downloads and decodes all introductions, directions and possible endings on the player's device. A second tap starts playback, and failed clips can be retried individually or played with the browser's fallback voice. If a clip is unavailable or late, the browser's speech synthesis reads the script when supported.
 
+
+## Recording moves for testing
+
+Turn on **Settings → Testing → Record my moves** when a movement does not count. Each round is saved as joint positions and the game's judgement of every frame, never camera pictures. The local server keeps them in the ignored `.recordings/` folder (newest 200). `npm run replay` runs them through the current detector. The public app has no such endpoint, so there the recordings stay in the browser until you download them.
 
 ## Settings
 

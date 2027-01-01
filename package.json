@@ -12,6 +12,7 @@
     "deploy:tailnet": "tailscale serve --bg --https=8446 https+insecure://localhost:8443 && node scripts/serve-https.mjs",
     "deploy:tailnet:off": "tailscale serve --https=8446 off",
     "speech": "op run --env-file=.env.op -- node scripts/record-speech.mjs",
+    "replay": "node scripts/replay.mjs",
     "test": "node --test tests/"
   },
   "license": "MIT"

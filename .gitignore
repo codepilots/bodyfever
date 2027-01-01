@@ -30,3 +30,6 @@ Thumbs.db
 
 # local HTTPS certificate
 .certs/
+
+# movement recordings made while testing
+.recordings/

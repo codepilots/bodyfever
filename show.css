@@ -126,3 +126,6 @@ body:has(.on-air) { overflow:hidden }
 #closeup[hidden] { display:none }
 .on-air #closeup { left:auto; right:2%; top:12% }
 @media (max-aspect-ratio: 1/1) { .on-air #closeup { top:20% } }
+
+#rec-sign { position:absolute; left:2%; bottom:30%; z-index:3; padding:.3em .6em; border-radius:8px; background:#17112acc; color:#ff5763; font:900 16px system-ui,sans-serif; pointer-events:none }
+#rec-sign[hidden] { display:none }

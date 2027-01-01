@@ -52,6 +52,7 @@
           <button type="button" id="offer-no">NO, I’LL STEP BACK</button>
         </div>
 
+        <div id="rec-sign" hidden>● REC</div>
         <canvas id="closeup" width="360" height="360" hidden aria-hidden="true"></canvas>
         <section id="broadcast" hidden>
           <div id="show-controls">
@@ -181,6 +182,13 @@
               <summary>NHS videos</summary>
               <ul id="video-list"></ul>
             </details>
+          </section>
+          <section class="settings-card">
+            <h3>Testing</h3>
+            <label class="settings-check"><input type="checkbox" id="record-moves"> Record my moves</label>
+            <p class="settings-help">Saves where your joints were and what the game counted, so a problem can be replayed. It never saves camera pictures. Recordings go to the test server if there is one. Otherwise they stay here for you to download.</p>
+            <p class="settings-help" id="record-status" role="status"></p>
+            <button type="button" id="record-download" hidden>Download recordings</button>
           </section>
           <section class="settings-card">
             <h3>Camera</h3>
