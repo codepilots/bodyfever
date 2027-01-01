@@ -52,7 +52,7 @@ test("timed games use the scoring window and the correct limb",()=>{
   const out={side:1,step:1};
   assert.equal(guide(out,active(3),true,3000).say,"Hold");
   const next=guide(out,{...active(4),green:true},true,4000);
-  assert.equal(next.say,"Foot down");
+  assert.equal(next.say,"Drop right foot");
   assert.ok(directions(game).includes(next.say));
 });
 
@@ -120,4 +120,76 @@ test("marching detector waits for the prompted leg and confirms both drops",()=>
   const second=pair(.7,.7);
   assert.equal(second.out.progress,2);
   assert.equal(second.cue,"Lift left");
+});
+
+test("every practice and seated detector exposes all steps, setup, holds and framing cues",()=>{
+  for(const [id,move] of Object.entries(MOVES)){
+    const game={move:id,key:"practice",target:move.target};
+    const available=directions(game);
+    assert.equal(move.say.length,move.steps?.length ?? 1,id);
+    for(const side of move.sides?[0,1]:[0]){
+      for(let step=0;step<move.say.length;step++){
+        const out={side,step};
+        const {cue,say}=createGuide(game)(out,active(0),true,0);
+        assert.ok(available.includes(cue),id);
+        assert.equal(cue,say,id);
+        assert.doesNotMatch(cue,/undefined|[{}]/,id);
+      }
+    }
+    if(move.sides) assert.equal(move.alternate,true,id);
+    if(move.first){
+      const {cue}=createGuide(game)({...idle,needsFirst:true},active(0),true,0);
+      assert.equal(cue.toUpperCase(),move.first.say,id);
+      assert.ok(available.includes(cue),id);
+    }
+    if(move.hold){
+      const {cue}=createGuide(game)({...idle,holding:true},active(0),true,0);
+      assert.equal(cue,"Hold",id);
+      assert.ok(available.includes(cue),id);
+    }
+    if(move.base){
+      const {cue}=createGuide(game)({...idle,calibrating:true},{ready:false},true,0);
+      assert.equal(cue.toUpperCase(),move.ready ?? "STAND STILL",id);
+      assert.ok(available.includes(cue),id);
+    }
+    assert.doesNotMatch(announcement(game),/undefined|[{}]/,id);
+  }
+});
+
+test("camera dodge gives the full stand, duck, hold, stand sequence",()=>{
+  for(const move of recipes.dodge){
+    const game={move,key:"dodge"};
+    const guide=createGuide(game);
+    const at=(step,phase,now)=>guide({step,side:0},{...active(now/1000),phase},true,now).say;
+    assert.equal(at(0,.1,100),"Stand up");
+    assert.equal(at(0,.4,900),"Duck");
+    assert.equal(at(1,.6,1300),"Hold");
+    assert.equal(at(1,.8,1700),"Stand up");
+    assert.ok(directions(game).includes("Hold"));
+  }
+});
+
+test("both biceps curl detectors wait for the arm to lower before switching",()=>{
+  for(const id of ["biceps-curls","seated-biceps-curls"]){
+    const game={move:id,key:"inflate"};
+    const detector=createMoveDetector(MOVES[id]);
+    const guide=createGuide(game);
+    let now=0;
+    const tick=(left,right)=>{
+      const pose={missing:new Set(),elbow:s=>s?right:left,armRaise:()=>0,armAngle:()=>0};
+      const out=detector.update(pose,now+=100);
+      return {out,cue:guide(out,active(now/1000),true,now).cue};
+    };
+    const pair=(left,right)=>{tick(left,right);return tick(left,right);};
+    assert.equal(pair(175,175).cue,"Curl left arm");
+    assert.equal(pair(175,45).out.progress,0);
+    const flex=pair(45,175);
+    assert.equal(flex.cue,"Lower left arm");
+    assert.equal(flex.out.progress,0);
+    const lower=pair(175,175);
+    assert.equal(lower.cue,"Curl right arm");
+    assert.equal(lower.out.progress,1);
+    assert.equal(pair(175,45).cue,"Lower right arm");
+    assert.equal(pair(175,175).out.progress,2);
+  }
 });

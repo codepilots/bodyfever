@@ -3,48 +3,48 @@ import {MOVES} from "./moves.js";
 const REPEAT=3000;
 const framing=["Step into view","Step back","Stand still"];
 
-// The same short words drive both the banner and the voice.
-const stepsByMove={
-  "march-on-the-spot":["Lift {side}","Drop {side}"],
-  "upper-back-stretch":["Hug a ball"],
-  "wide-pull-up":["Reach wide","Pull down"],
-  "pull-up":["Reach up","Pull down"],
-  "wide-squat":["Feet wide","Squat down","Stand up"],
-  "calf-raises":["Tiptoes","Heels down"],
-  "biceps-curls":["Lower {side}","Curl {side}"],
-  "heel-digs":["{side} heel out","Foot back"],
-  "knee-lifts":["{side} knee up","Foot down"],
-  "mini-squats":["Dip","Stand up"],
-  "knee-bends":["Bend knees","Stand up"],
-  "chest-stretch":["Arms wide"],
-};
-
+// Practice and daily play use the same movement instructions.
 function phrase(step,side){
   const words=step.replace("{side}",side?"right":"left").toLowerCase();
   return words[0].toUpperCase()+words.slice(1);
 }
 
-function steps(game){
-  return stepsByMove[game.move] ?? MOVES[game.move].say;
-}
-
 export function stepDirections(game){
-  if(game.key==="dodge") return ["Stand up","Duck"];
-  const cues=steps(game).flatMap(step=>[phrase(step,0),phrase(step,1)]);
-  if(game.key==="beat" || MOVES[game.move].hold) cues.push("Hold");
+  const move=MOVES[game.move];
+  const cues=game.key==="dodge"
+    ? ["Stand up","Duck","Hold"]
+    : move.say.flatMap(step=>[phrase(step,0),phrase(step,1)]);
+  if(move.first) cues.push(phrase(move.first.say));
+  if(game.key==="beat" || move.hold) cues.push("Hold");
   return [...new Set(cues)];
 }
 
-export function directions(game){ return [...framing,...stepDirections(game)]; }
+export function directions(game){
+  const ready=MOVES[game.move].ready;
+  return [...new Set([...framing,...(ready?[phrase(ready)]:[]),...stepDirections(game)])];
+}
+
+export function movementCue(move,out){
+  if(out.calibrating) return phrase(move.ready ?? "Stand still");
+  if(out.holding) return "Hold";
+  if(out.needsFirst && move.first) return phrase(move.first.say);
+  return phrase(move.say[out.step],out.side);
+}
 
 function direction(game,out,s,found){
-  if(!s.ready) return out.calibrating?framing[2]:found?framing[1]:framing[0];
-  if(out.holding) return "Hold";
-  if(game.key==="dodge") return s.phase<.32 || s.phase>.77?"Stand up":"Duck";
-  const sequence=steps(game);
+  const move=MOVES[game.move];
+  if(!s.ready){
+    if(!found) return framing[0];
+    if(out.visible===false) return framing[1];
+    return out.calibrating?movementCue(move,out):framing[1];
+  }
+  if(game.key==="dodge"){
+    if(s.phase<.32 || s.phase>.77) return "Stand up";
+    return out.step>0?"Hold":"Duck";
+  }
   // Leave time to react before the scoring window closes.
-  if(game.key==="beat" && out.step===sequence.length-1 && (!s.green || s.phase>.8)) return "Hold";
-  return phrase(sequence[out.step],out.side);
+  if(game.key==="beat" && out.step===move.say.length-1 && (!s.green || s.phase>.8)) return "Hold";
+  return movementCue(move,out);
 }
 
 // Speak each transition once. Give the player time to respond before repeating.

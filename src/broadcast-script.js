@@ -1,3 +1,5 @@
+import {MOVES} from "./moves.js";
+
 // The server and browser share the same running order, including both boss moves.
 export function lineup(show) {
   const spare=["march-on-the-spot","biceps-curls","shoulder-rolls","calf-raises",
@@ -12,20 +14,25 @@ export function lineup(show) {
 const actions={
   squat:"Squat down and stand up", "mini-squats":"Dip and stand up",
   "wide-squat":"Feet wide. Squat and rise", "calf-raises":"Rise onto tiptoes and lower",
-  "knee-bends":"Bend your knees and stand", "knee-lifts":"Lift alternating knees",
-  "biceps-curls":"Curl your arms", "shoulder-rolls":"Lift and lower your shoulders",
+  "knee-bends":"Bend your knees and stand", "knee-lifts":"Lift and lower alternate knees",
+  "biceps-curls":"Curl and lower alternate arms", "shoulder-rolls":"Lift and lower your shoulders",
   "pull-up":"Reach up and pull down", "wide-pull-up":"Reach wide and pull down",
-  "march-on-the-spot":"March in place", "heel-digs":"Tap alternating heels forward",
-  "sideways-bend":"Lean sideways and return upright",
-  "chest-stretch":"Hold both arms wide", "upper-back-stretch":"Hold hands together out front",
+  "march-on-the-spot":"Lift and drop alternate feet", "heel-digs":"Tap each heel forward and bring it back",
+  "sideways-bend":"Lean to each side and return to the middle",
+  "chest-stretch":"Open both arms wide and straighten them", "upper-back-stretch":"Hold hands together out front",
   posture:"Stand tall"
 };
 export function instruction(game) {
-  if(game.key==="dodge") return `Duck for each flash. Stand between flashes. Dodge ${game.target} times!`;
-  const hold=["freeze","balance"].includes(game.key);
-  const goal=hold?`for ${game.target} seconds`:game.target===2?"twice":"three times";
-  return (game.key==="boss"?"Boss! ":"")+actions[game.move]+" "+goal+
-    (game.key==="beat"?". Finish on green!":"!");
+  if(game.key==="dodge") return "Duck, hold for the flash, then stand up.";
+  const move=MOVES[game.move];
+  const sequence=[...(move.first?[move.first.say]:[]),...move.say];
+  const sides=move.sides?["left","right"]:["left"];
+  const action=actions[game.move] ?? sides.flatMap(side=>
+    sequence.map(step=>step.replace("{side}",side).toLowerCase())
+  ).join(", then ");
+  const timing=game.key==="beat"?" Hold when asked, then finish on the next cue.":
+    game.key==="charge"?" Keep moving to charge the battery.":move.hold?" Hold until the target.":"";
+  return action[0].toUpperCase()+action.slice(1)+"."+timing;
 }
 
 export function exerciseName({move}){
@@ -35,10 +42,10 @@ export function exerciseName({move}){
 
 export function announcement(game){
   const name=exerciseName(game);
-  const unit=["freeze","balance"].includes(game.key)?"seconds":
-    game.move==="march-on-the-spot"?"steps":game.key==="dodge"?"dodges":"reps";
+  const unit=MOVES[game.move].hold?"seconds":
+    game.move==="march-on-the-spot"?"steps":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   const amount=game.target+" "+unit;
-  return (game.key==="boss"?"Boss! ":"")+name+". "+amount+".";
+  return (game.key==="boss"?"Boss! ":"")+name+". "+amount+". "+instruction(game);
 }
 
 // Fictional prompts address the player. The sourced sentence stays intact.
@@ -69,7 +76,9 @@ const specials=[
 
 export function bulletin(game,summary=""){
   const special=specials.find(([key,pattern])=>key===game.key && pattern.test(summary));
-  const [challenge,win,miss]=special?.[2] ?? stories[game.key];
+  const [challenge,success,failure]=special?.[2] ?? stories[game.key];
+  const finish=MOVES[game.move].hold?"Relax. ":game.key==="dodge"?"Stand up. ":"";
+  const win=finish+success, miss=finish+failure;
   const text=[summary,challenge,announcement(game)].filter(Boolean).join(" ");
   return {text,challenge,win,miss,icon:special?.[3]};
 }

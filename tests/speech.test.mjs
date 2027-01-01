@@ -71,3 +71,39 @@ test("each round weaves the source into the exercise and has approved speech for
     for(const word of [line.win,line.miss]) assert.ok(cues.some(c=>c.id===clipId(word)));
   }
 });
+
+test("every daily recipe and possible boss stage has a complete downloadable script",async()=>{
+  const {directions}=await import("../src/guidance.js");
+  const {lineup}=await import("../src/broadcast-script.js");
+  const base=await programme("2027-01-01");
+  const games=Object.entries(recipes).flatMap(([key,moves])=>moves.map(move=>({
+    ...base.games[0],key,move,target:2
+  })));
+  const seenBoss=new Set();
+  for(const game of games){
+    // Vary the preceding moves to exercise every boss choice.
+    const show={...base,games:[game]};
+    const {narration,cues}=await narrate(show);
+    for(const [i,round] of lineup(show).entries()){
+      if(round.key==="boss") seenBoss.add(round.move);
+      assert.ok(narration[i].text.includes(round.move.replaceAll("-"," ").slice(1)));
+      for(const text of [...directions(round),narration[i].win,narration[i].miss]){
+        assert.ok(cues.some(clip=>clip.text===text && clip.id===clipId(text)),round.move+" "+text);
+      }
+    }
+  }
+  const spare=["march-on-the-spot","biceps-curls","shoulder-rolls","calf-raises",
+    "mini-squats","sideways-bend","knee-lifts"];
+  for(let i=0;i<spare.length-1;i++){
+    const show={...base,games:spare.slice(0,i).map(move=>({...base.games[0],move}))};
+    const {narration,cues}=await narrate(show);
+    for(const [index,round] of lineup(show).entries()){
+      if(round.key!=="boss") continue;
+      seenBoss.add(round.move);
+      for(const text of [...directions(round),narration[index].win,narration[index].miss]){
+        assert.ok(cues.some(clip=>clip.text===text && clip.id===clipId(text)),round.move+" "+text);
+      }
+    }
+  }
+  assert.deepEqual([...seenBoss].sort(),spare.sort());
+});

@@ -1,4 +1,4 @@
-import {bulletin,exerciseName,lineup,instruction} from "./broadcast-script.js";
+import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {createGuide,directions} from "./guidance.js";
 import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
 import {playfield} from "./playfield.js";
@@ -186,7 +186,7 @@ function paper(){
   }));
   el("transcript").replaceChildren(...results.map(({game},i)=>{
     const item=document.createElement("li");
-    item.textContent=game.script.text+" "+instruction(game)+" "+(results[i].won?game.script.win:game.script.miss);
+    item.textContent=game.script.text+" "+(results[i].won?game.script.win:game.script.miss);
     if(show.live && game.key!=="boss"){
       const article=/[.!?]$/.test(game.topic)?"Portal:Current_events":encodeURIComponent(game.topic.replaceAll(" ","_"));
       const link=document.createElement("a");

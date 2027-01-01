@@ -77,14 +77,17 @@ test("the direction follows the steps of a rep", () => {
   assert.deepEqual(twice(knees(175)).map(step), [1, 0]);
 });
 
-test("sit, stand, then tiptoes are three separate steps", () => {
+test("sit, stand, tiptoes, then heels down are four separate steps", () => {
   const detector = createMoveDetector(MOVES["sit-to-stand-with-calf-raise"]);
   const feed = (frame) => twice(frame).map((f) => detector.update(readPose(f), 0)).at(-1);
   const tiptoe = standing().map((l) => ({ ...l, y: l.y - 0.03 }));
   for (let i = 0; i < 3; i++) feed(standing()); // takes the starting height
   assert.equal(feed(knees(90)).step, 1); // sat: now stand up
   assert.equal(feed(standing()).step, 2); // stood: now tiptoes
-  assert.equal(feed(tiptoe).progress, 1);
+  const raised=feed(tiptoe);
+  assert.equal(raised.step,3);
+  assert.equal(raised.progress,0);
+  assert.equal(feed(standing()).progress,1);
 });
 
 test("a hold asks for its first position until the player is in it", () => {
@@ -239,5 +242,39 @@ test("every move copes with nobody, or nothing visible", () => {
   const nothing = standing().map((l) => ({ ...l, visibility: 0 }));
   for (const [id, move] of Object.entries(MOVES)) {
     assert.equal(run(move, [null, nothing, nothing]).progress, 0, id);
+  }
+});
+
+test("leg extension counts only after the named leg bends back",()=>{
+  const detector=createMoveDetector(MOVES["leg-extension"]);
+  let now=0;
+  const feed=(left,right)=>{
+    const pose={missing:new Set(),knee:side=>side?right:left};
+    detector.update(pose,now+=100);
+    return detector.update(pose,now+=100);
+  };
+  assert.equal(feed(90,90).step,0);
+  assert.equal(feed(90,175).step,0);
+  assert.equal(feed(175,90).step,1);
+  assert.equal(feed(175,90).progress,0);
+  const finished=feed(90,90);
+  assert.equal(finished.progress,1);
+  assert.equal(finished.side,1);
+});
+
+test("heel-to-toe and neck rotation include the return positions",()=>{
+  for(const [id,values,poseFor] of [
+    ["heel-to-toe-walk",[.15,0,-.15,0],v=>({p:(name,side)=>({y:side?v:0}),above:(a,b)=>b.y-a.y})],
+    ["neck-rotation",[.45,0,-.45,0],v=>({headTurn:()=>v})]
+  ]){
+    const detector=createMoveDetector(MOVES[id]);
+    let now=0;
+    for(let i=0;i<values.length;i++){
+      const pose={missing:new Set(),...poseFor(values[i])};
+      detector.update(pose,now+=100);
+      const out=detector.update(pose,now+=100);
+      assert.equal(out.step,(i+1)%values.length,id);
+      assert.equal(out.progress,i===values.length-1?1:0,id);
+    }
   }
 });

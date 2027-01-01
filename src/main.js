@@ -1,3 +1,4 @@
+import { movementCue } from "./guidance.js";
 import { broadcast, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
@@ -197,7 +198,7 @@ function selectMove(id) {
   praiseUntil = 0;
   showCamera();
   els.fix.textContent = "";
-  direct(move.first?.say ?? move.say[0].replace("{side}", "LEFT"));
+  direct(movementCue(move,{step:0,side:0,needsFirst:Boolean(move.first),calibrating:Boolean(move.base)}).toUpperCase());
   els.moveLink.hidden = !links.has(id);
   if (links.has(id)) els.moveLink.href = links.get(id);
 }
@@ -484,15 +485,12 @@ function showProgress(out, playerFound, landmarks) {
         ? framingHint(out.missing, landmarks)
         : "GET YOUR WHOLE BODY IN THE PICTURE";
 
-  if (out.done) direct("YOU WIN!", "good");
+  if (out.done) direct(move.hold ? "RELAX — YOU WIN!" : "YOU WIN!", "good");
   else if (flicker) return;
   else if (!playerFound) direct("STEP INTO VIEW", "warn");
   else if (!out.visible) direct("SHOW MORE OF YOU", "warn");
-  else if (out.calibrating) direct(move.ready ?? "STAND STILL", "warn");
-  else if (performance.now() < praiseUntil) direct("NICE!", "good");
   else if (out.holding) direct(`HOLD IT! ${Math.ceil(move.target - out.progress)}`, "good");
-  else if (out.needsFirst) direct(move.first.say);
-  else direct(move.say[out.step].replace("{side}", out.side ? "RIGHT" : "LEFT"));
+  else direct(movementCue(move,out).toUpperCase(),out.calibrating?"warn":performance.now()<praiseUntil?"good":"");
 }
 
 function direct(text, tone = "") {
