@@ -1,0 +1,74 @@
+{
+  "launch": {
+    "label": "Launch",
+    "icon": "🚀",
+    "goal": "Fire the cast into orbit",
+    "success": "Moon landing!"
+  },
+  "press": {
+    "label": "Stamp",
+    "icon": "🗞️",
+    "goal": "Print a stack of scandal sheets",
+    "success": "Sold out!"
+  },
+  "dodge": {
+    "label": "Duck",
+    "icon": "📸",
+    "goal": "Stay low when the camera flashes",
+    "success": "Paparazzi fooled!"
+  },
+  "inflate": {
+    "label": "Pump",
+    "icon": "🎈",
+    "goal": "Pump up a parade balloon",
+    "success": "Big enough to block the sun!"
+  },
+  "smash": {
+    "label": "Smash",
+    "icon": "🧱",
+    "goal": "Break through the studio wall",
+    "success": "Open plan at last!"
+  },
+  "reel": {
+    "label": "Reel",
+    "icon": "🎣",
+    "goal": "Haul the catch out of the canal",
+    "success": "Catch of the day!"
+  },
+  "freeze": {
+    "label": "Freeze",
+    "icon": "🧊",
+    "goal": "Hold the pose to freeze the clock",
+    "success": "Perfect ice sculpture!"
+  },
+  "balance": {
+    "label": "Steady",
+    "icon": "👑",
+    "goal": "Keep the crown level without a wobble",
+    "success": "Long live the champ!"
+  },
+  "beat": {
+    "label": "Sync",
+    "icon": "🥁",
+    "goal": "Finish a rep on green",
+    "success": "Encore!"
+  },
+  "race": {
+    "label": "Sprint",
+    "icon": "🏁",
+    "goal": "Beat the snail to the finish",
+    "success": "Photo finish!"
+  },
+  "charge": {
+    "label": "Charge",
+    "icon": "⚡",
+    "goal": "Keep moving before the battery drains",
+    "success": "Grid restored!"
+  },
+  "stack": {
+    "label": "Stack",
+    "icon": "🥞",
+    "goal": "Build a pancake tower",
+    "success": "Breakfast skyline!"
+  }
+}

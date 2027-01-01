@@ -1,52 +1,666 @@
 {
-  "orbit": "Lunar missions and eclipse sightings",
-  "poll-position": "Election dates and unusual polling stations",
-  "the-big-cheese": "Cheese racing and dairy awards",
-  "catwalk": "Fashion weeks and unusual runway looks",
-  "extra-time": "Cup finals and disputed goals",
-  "bread-alert": "Bakery competitions and bread prices",
-  "cold-front": "First snowfall and ski season openings",
-  "bean-there": "Coffee harvests and café trends",
-  "golden-beak": "Film festivals and surprise award winners",
-  "lost-luggage": "Airport upgrades and holiday travel peaks",
-  "jurassic-lark": "Fossil discoveries and museum reopenings",
-  "bot-spot": "Home robotics and gadget launches",
-  "vinyl-verdict": "Chart records and vinyl revivals",
-  "whale-mail": "Whale migrations and coastal sightings",
-  "market-moo": "Stock market milestones and company listings",
-  "tea-time": "Tea festivals and biscuit launches",
-  "crown-jewels": "Royal ceremonies and palace exhibitions",
-  "glow-show": "Aurora forecasts and dark sky festivals",
-  "rail-snail": "New rail routes and timetable changes",
-  "rocket-salad": "Space station gardening and satellite launches",
-  "book-worm": "Literary prizes and library openings",
-  "peak-drama": "Climbing records and mountain tourism",
-  "plug-life": "Electric vehicle launches and charging networks",
-  "big-scoop": "Summer temperature records and frozen dessert trends",
-  "pixel-pickle": "Game releases and esports finals",
-  "opera-flop": "Opera premieres and concert tours",
-  "pot-luck": "Antique auctions and pottery finds",
-  "buzz-budget": "Pollinator counts and honey harvests",
-  "offside": "Cricket tours and record innings",
-  "sauce-code": "Software launches and developer conferences",
-  "deep-dish": "Underwater restaurants and unusual pizza toppings",
-  "wind-bag": "Wind power milestones and kite festivals",
-  "panda-monium": "Zoo births and conservation censuses",
-  "stamp-duty": "Commemorative stamps and postal changes",
-  "gold-rush": "Gold price records and treasure discoveries",
-  "city-slicker": "Skyline changes and architecture awards",
-  "net-profit": "Grand Slam tournaments and surprise seeds",
-  "pumpkin-panic": "Giant vegetable contests and harvest fairs",
-  "ocean-commotion": "Marine discoveries and aquarium openings",
-  "ring-leader": "Exoplanet discoveries and telescope images",
-  "road-rage": "Pedestrian zones and city road redesigns",
-  "fancy-feet": "Dance contests and theatre revivals",
-  "cloud-nine": "Rainfall records and festival forecasts",
-  "tooth-fairy": "Prehistoric animal reconstructions and ancient teeth finds",
-  "oil-change": "Olive harvests and cooking oil prices",
-  "red-carpet": "Celebrity premieres and gala arrivals",
-  "wheel-deal": "Cycling tours and new bike lanes",
-  "treble-trouble": "Song contests and festival line-ups",
-  "flying-visit": "Bird counts and seasonal migration",
-  "clock-work": "Daylight saving debates and clock restorations"
+  "orbit": {
+    "name": "Orbit",
+    "news_hook": "Lunar missions and eclipse sightings",
+    "keywords": [
+      "lunar",
+      "missions",
+      "eclipse",
+      "sightings"
+    ],
+    "character": "orbit",
+    "prop": "🚀",
+    "comic_angle": "Finish before the sun catches up and switches off the stars"
+  },
+  "poll-position": {
+    "name": "Poll Position",
+    "news_hook": "Election dates and unusual polling stations",
+    "keywords": [
+      "election",
+      "dates",
+      "unusual",
+      "polling",
+      "stations"
+    ],
+    "character": "poll-position",
+    "prop": "✏️",
+    "comic_angle": "Beat the closing bell or the queue of pencils starts booing"
+  },
+  "the-big-cheese": {
+    "name": "The Big Cheese",
+    "news_hook": "Cheese racing and dairy awards",
+    "keywords": [
+      "cheese",
+      "racing",
+      "dairy",
+      "awards"
+    ],
+    "character": "the-big-cheese",
+    "prop": "🐭",
+    "comic_angle": "A mouse referee eats a wedge of the timer every second"
+  },
+  "catwalk": {
+    "name": "Catwalk",
+    "news_hook": "Fashion weeks and unusual runway looks",
+    "keywords": [
+      "fashion",
+      "weeks",
+      "unusual",
+      "runway",
+      "looks"
+    ],
+    "character": "catwalk",
+    "prop": "📸",
+    "comic_angle": "Beat the flashbulbs or the trousers go out of style"
+  },
+  "extra-time": {
+    "name": "Extra Time",
+    "news_hook": "Cup finals and disputed goals",
+    "keywords": [
+      "finals",
+      "disputed",
+      "goals"
+    ],
+    "character": "extra-time",
+    "prop": "🥅",
+    "comic_angle": "Finish before the referee blows an inflatable whistle"
+  },
+  "bread-alert": {
+    "name": "Bread Alert",
+    "news_hook": "Bakery competitions and bread prices",
+    "keywords": [
+      "bakery",
+      "competitions",
+      "bread",
+      "prices"
+    ],
+    "character": "bread-alert",
+    "prop": "🍞",
+    "comic_angle": "Race the toaster before the toast pops"
+  },
+  "cold-front": {
+    "name": "Cold Front",
+    "news_hook": "First snowfall and ski season openings",
+    "keywords": [
+      "first",
+      "snowfall",
+      "season",
+      "openings"
+    ],
+    "character": "cold-front",
+    "prop": "🥕",
+    "comic_angle": "The carrot nose doubles as a melting countdown"
+  },
+  "bean-there": {
+    "name": "Bean There",
+    "news_hook": "Coffee harvests and café trends",
+    "keywords": [
+      "coffee",
+      "harvests",
+      "trends"
+    ],
+    "character": "bean-there",
+    "prop": "🥛",
+    "comic_angle": "Beat the espresso machine before it covers the screen in foam"
+  },
+  "golden-beak": {
+    "name": "Golden Beak",
+    "news_hook": "Film festivals and surprise award winners",
+    "keywords": [
+      "film",
+      "festivals",
+      "surprise",
+      "award",
+      "winners"
+    ],
+    "character": "golden-beak",
+    "prop": "🎬",
+    "comic_angle": "Finish before the orchestra plays everyone off"
+  },
+  "lost-luggage": {
+    "name": "Lost Luggage",
+    "news_hook": "Airport upgrades and holiday travel peaks",
+    "keywords": [
+      "airport",
+      "upgrades",
+      "holiday",
+      "travel",
+      "peaks"
+    ],
+    "character": "lost-luggage",
+    "prop": "🛫",
+    "comic_angle": "Beat the last boarding call or socks spill across the runway"
+  },
+  "jurassic-lark": {
+    "name": "Jurassic Lark",
+    "news_hook": "Fossil discoveries and museum reopenings",
+    "keywords": [
+      "fossil",
+      "discoveries",
+      "museum",
+      "reopenings"
+    ],
+    "character": "jurassic-lark",
+    "prop": "🦴",
+    "comic_angle": "A museum guard slowly unrolls the closing shutter"
+  },
+  "bot-spot": {
+    "name": "Bot Spot",
+    "news_hook": "Home robotics and gadget launches",
+    "keywords": [
+      "home",
+      "robotics",
+      "gadget",
+      "launches"
+    ],
+    "character": "bot-spot",
+    "prop": "🔋",
+    "comic_angle": "Finish before the battery icon turns into a sad raisin"
+  },
+  "vinyl-verdict": {
+    "name": "Vinyl Verdict",
+    "news_hook": "Chart records and vinyl revivals",
+    "keywords": [
+      "chart",
+      "records",
+      "vinyl",
+      "revivals"
+    ],
+    "character": "vinyl-verdict",
+    "prop": "🎧",
+    "comic_angle": "Beat the needle to the end of the record"
+  },
+  "whale-mail": {
+    "name": "Whale Mail",
+    "news_hook": "Whale migrations and coastal sightings",
+    "keywords": [
+      "whale",
+      "migrations",
+      "coastal",
+      "sightings"
+    ],
+    "character": "whale-mail",
+    "prop": "🌊",
+    "comic_angle": "A tide gauge counts down to a screenful of bubbles"
+  },
+  "market-moo": {
+    "name": "Market Moo",
+    "news_hook": "Stock market milestones and company listings",
+    "keywords": [
+      "stock",
+      "market",
+      "milestones",
+      "company",
+      "listings"
+    ],
+    "character": "market-moo",
+    "prop": "🔔",
+    "comic_angle": "Finish before a cowbell closes trading"
+  },
+  "tea-time": {
+    "name": "Tea Time",
+    "news_hook": "Tea festivals and biscuit launches",
+    "keywords": [
+      "festivals",
+      "biscuit",
+      "launches"
+    ],
+    "character": "tea-time",
+    "prop": "🫖",
+    "comic_angle": "A tea stain spreads towards the last dry corner"
+  },
+  "crown-jewels": {
+    "name": "Crown Jewels",
+    "news_hook": "Royal ceremonies and palace exhibitions",
+    "keywords": [
+      "royal",
+      "ceremonies",
+      "palace",
+      "exhibitions"
+    ],
+    "character": "crown-jewels",
+    "prop": "👑",
+    "comic_angle": "Beat the changing of the guard or surrender the squeaky throne"
+  },
+  "glow-show": {
+    "name": "Glow Show",
+    "news_hook": "Aurora forecasts and dark sky festivals",
+    "keywords": [
+      "aurora",
+      "forecasts",
+      "dark",
+      "festivals"
+    ],
+    "character": "glow-show",
+    "prop": "⭐",
+    "comic_angle": "Race sunrise as the stars blink out one by one"
+  },
+  "rail-snail": {
+    "name": "Rail Snail",
+    "news_hook": "New rail routes and timetable changes",
+    "keywords": [
+      "rail",
+      "routes",
+      "timetable",
+      "changes"
+    ],
+    "character": "rail-snail",
+    "prop": "🚂",
+    "comic_angle": "Beat the departure whistle or wait another century"
+  },
+  "rocket-salad": {
+    "name": "Rocket Salad",
+    "news_hook": "Space station gardening and satellite launches",
+    "keywords": [
+      "space",
+      "station",
+      "gardening",
+      "satellite",
+      "launches"
+    ],
+    "character": "rocket-salad",
+    "prop": "🛰️",
+    "comic_angle": "Finish before mission control reaches zero and adds dressing"
+  },
+  "book-worm": {
+    "name": "Book Worm",
+    "news_hook": "Literary prizes and library openings",
+    "keywords": [
+      "literary",
+      "prizes",
+      "library",
+      "openings"
+    ],
+    "character": "book-worm",
+    "prop": "📚",
+    "comic_angle": "Race the bookmark down the final page"
+  },
+  "peak-drama": {
+    "name": "Peak Drama",
+    "news_hook": "Climbing records and mountain tourism",
+    "keywords": [
+      "climbing",
+      "records",
+      "mountain",
+      "tourism"
+    ],
+    "character": "peak-drama",
+    "prop": "☁️",
+    "comic_angle": "Finish before a cloud photobombs the summit shot"
+  },
+  "plug-life": {
+    "name": "Plug Life",
+    "news_hook": "Electric vehicle launches and charging networks",
+    "keywords": [
+      "electric",
+      "vehicle",
+      "launches",
+      "charging",
+      "networks"
+    ],
+    "character": "plug-life",
+    "prop": "🔌",
+    "comic_angle": "Beat the parking meter or pay in sunflower seeds"
+  },
+  "big-scoop": {
+    "name": "Big Scoop",
+    "news_hook": "Summer temperature records and frozen dessert trends",
+    "keywords": [
+      "summer",
+      "temperature",
+      "records",
+      "frozen",
+      "dessert",
+      "trends"
+    ],
+    "character": "big-scoop",
+    "prop": "☀️",
+    "comic_angle": "The bottom scoop shrinks with every tick"
+  },
+  "pixel-pickle": {
+    "name": "Pixel Pickle",
+    "news_hook": "Game releases and esports finals",
+    "keywords": [
+      "game",
+      "releases",
+      "esports",
+      "finals"
+    ],
+    "character": "pixel-pickle",
+    "prop": "🎮",
+    "comic_angle": "Race a rival loading bar stuck suspiciously close to 99%"
+  },
+  "opera-flop": {
+    "name": "Opera Flop",
+    "news_hook": "Opera premieres and concert tours",
+    "keywords": [
+      "opera",
+      "premieres",
+      "concert",
+      "tours"
+    ],
+    "character": "opera-flop",
+    "prop": "🎵",
+    "comic_angle": "Finish before the high note cracks the camera lens"
+  },
+  "pot-luck": {
+    "name": "Pot Luck",
+    "news_hook": "Antique auctions and pottery finds",
+    "keywords": [
+      "antique",
+      "auctions",
+      "pottery",
+      "finds"
+    ],
+    "character": "pot-luck",
+    "prop": "🔨",
+    "comic_angle": "Beat the auction hammer or get sold to a garden centre"
+  },
+  "buzz-budget": {
+    "name": "Buzz Budget",
+    "news_hook": "Pollinator counts and honey harvests",
+    "keywords": [
+      "pollinator",
+      "counts",
+      "honey",
+      "harvests"
+    ],
+    "character": "buzz-budget",
+    "prop": "🌼",
+    "comic_angle": "A flower clock drops petals until only the stem remains"
+  },
+  "offside": {
+    "name": "Offside",
+    "news_hook": "Cricket tours and record innings",
+    "keywords": [
+      "cricket",
+      "tours",
+      "record",
+      "innings"
+    ],
+    "character": "offside",
+    "prop": "🏏",
+    "comic_angle": "Beat the last ball or the umpire declares teatime"
+  },
+  "sauce-code": {
+    "name": "Sauce Code",
+    "news_hook": "Software launches and developer conferences",
+    "keywords": [
+      "software",
+      "launches",
+      "developer",
+      "conferences"
+    ],
+    "character": "sauce-code",
+    "prop": "💻",
+    "comic_angle": "Finish before the update restarts the entire kitchen"
+  },
+  "deep-dish": {
+    "name": "Deep Dish",
+    "news_hook": "Underwater restaurants and unusual pizza toppings",
+    "keywords": [
+      "underwater",
+      "restaurants",
+      "unusual",
+      "pizza",
+      "toppings"
+    ],
+    "character": "deep-dish",
+    "prop": "🫧",
+    "comic_angle": "A trail of escaping mozzarella bubbles marks the remaining air"
+  },
+  "wind-bag": {
+    "name": "Wind Bag",
+    "news_hook": "Wind power milestones and kite festivals",
+    "keywords": [
+      "wind",
+      "power",
+      "milestones",
+      "kite",
+      "festivals"
+    ],
+    "character": "wind-bag",
+    "prop": "🪁",
+    "comic_angle": "Race a gust that peels the scoreboard off its hinges"
+  },
+  "panda-monium": {
+    "name": "Panda Monium",
+    "news_hook": "Zoo births and conservation censuses",
+    "keywords": [
+      "births",
+      "conservation",
+      "censuses"
+    ],
+    "character": "panda-monium",
+    "prop": "🎋",
+    "comic_angle": "Finish before the last bamboo stick disappears"
+  },
+  "stamp-duty": {
+    "name": "Stamp Duty",
+    "news_hook": "Commemorative stamps and postal changes",
+    "keywords": [
+      "commemorative",
+      "stamps",
+      "postal",
+      "changes"
+    ],
+    "character": "stamp-duty",
+    "prop": "📮",
+    "comic_angle": "Beat the final collection or spend the weekend in a postbox"
+  },
+  "gold-rush": {
+    "name": "Gold Rush",
+    "news_hook": "Gold price records and treasure discoveries",
+    "keywords": [
+      "gold",
+      "price",
+      "records",
+      "treasure",
+      "discoveries"
+    ],
+    "character": "gold-rush",
+    "prop": "⛏️",
+    "comic_angle": "A prospector pans the last grains out of the timer"
+  },
+  "city-slicker": {
+    "name": "City Slicker",
+    "news_hook": "Skyline changes and architecture awards",
+    "keywords": [
+      "skyline",
+      "changes",
+      "architecture",
+      "awards"
+    ],
+    "character": "city-slicker",
+    "prop": "💡",
+    "comic_angle": "Finish before the office lights go out floor by floor"
+  },
+  "net-profit": {
+    "name": "Net Profit",
+    "news_hook": "Grand Slam tournaments and surprise seeds",
+    "keywords": [
+      "grand",
+      "slam",
+      "tournaments",
+      "surprise",
+      "seeds"
+    ],
+    "character": "net-profit",
+    "prop": "🍓",
+    "comic_angle": "Race the serve clock or face a stern talking-to from a strawberry"
+  },
+  "pumpkin-panic": {
+    "name": "Pumpkin Panic",
+    "news_hook": "Giant vegetable contests and harvest fairs",
+    "keywords": [
+      "giant",
+      "vegetable",
+      "contests",
+      "harvest",
+      "fairs"
+    ],
+    "character": "pumpkin-panic",
+    "prop": "🎃",
+    "comic_angle": "Beat midnight or become a very ordinary soup"
+  },
+  "ocean-commotion": {
+    "name": "Ocean Commotion",
+    "news_hook": "Marine discoveries and aquarium openings",
+    "keywords": [
+      "marine",
+      "discoveries",
+      "aquarium",
+      "openings"
+    ],
+    "character": "ocean-commotion",
+    "prop": "🐚",
+    "comic_angle": "Eight tentacles count down on the scoreboard"
+  },
+  "ring-leader": {
+    "name": "Ring Leader",
+    "news_hook": "Exoplanet discoveries and telescope images",
+    "keywords": [
+      "exoplanet",
+      "discoveries",
+      "telescope",
+      "images"
+    ],
+    "character": "ring-leader",
+    "prop": "🔭",
+    "comic_angle": "Finish before the telescope lens fogs up"
+  },
+  "road-rage": {
+    "name": "Road Rage",
+    "news_hook": "Pedestrian zones and city road redesigns",
+    "keywords": [
+      "pedestrian",
+      "zones",
+      "city",
+      "road",
+      "redesigns"
+    ],
+    "character": "road-rage",
+    "prop": "🚦",
+    "comic_angle": "Beat the lights before the green pedestrian sits down"
+  },
+  "fancy-feet": {
+    "name": "Fancy Feet",
+    "news_hook": "Dance contests and theatre revivals",
+    "keywords": [
+      "dance",
+      "contests",
+      "theatre",
+      "revivals"
+    ],
+    "character": "fancy-feet",
+    "prop": "👞",
+    "comic_angle": "Finish before the last sequinned shoe drops"
+  },
+  "cloud-nine": {
+    "name": "Cloud Nine",
+    "news_hook": "Rainfall records and festival forecasts",
+    "keywords": [
+      "rainfall",
+      "records",
+      "festival",
+      "forecasts"
+    ],
+    "character": "cloud-nine",
+    "prop": "🪣",
+    "comic_angle": "Race a bucket filling with suspiciously purple rain"
+  },
+  "tooth-fairy": {
+    "name": "Tooth Fairy",
+    "news_hook": "Prehistoric animal reconstructions and ancient teeth finds",
+    "keywords": [
+      "prehistoric",
+      "animal",
+      "reconstructions",
+      "ancient",
+      "teeth",
+      "finds"
+    ],
+    "character": "tooth-fairy",
+    "prop": "🦷",
+    "comic_angle": "Beat dawn or the pillow spits out a receipt"
+  },
+  "oil-change": {
+    "name": "Oil Change",
+    "news_hook": "Olive harvests and cooking oil prices",
+    "keywords": [
+      "olive",
+      "harvests",
+      "cooking",
+      "prices"
+    ],
+    "character": "oil-change",
+    "prop": "🫙",
+    "comic_angle": "Finish before the final drop slides down the bottle"
+  },
+  "red-carpet": {
+    "name": "Red Carpet",
+    "news_hook": "Celebrity premieres and gala arrivals",
+    "keywords": [
+      "celebrity",
+      "premieres",
+      "gala",
+      "arrivals"
+    ],
+    "character": "red-carpet",
+    "prop": "📷",
+    "comic_angle": "Beat the paparazzi before their cameras block the view"
+  },
+  "wheel-deal": {
+    "name": "Wheel Deal",
+    "news_hook": "Cycling tours and new bike lanes",
+    "keywords": [
+      "cycling",
+      "tours",
+      "bike",
+      "lanes"
+    ],
+    "character": "wheel-deal",
+    "prop": "🚲",
+    "comic_angle": "Race the broom wagon sweeping up crumbs"
+  },
+  "treble-trouble": {
+    "name": "Treble Trouble",
+    "news_hook": "Song contests and festival line-ups",
+    "keywords": [
+      "song",
+      "contests",
+      "festival",
+      "line"
+    ],
+    "character": "treble-trouble",
+    "prop": "🎤",
+    "comic_angle": "Finish before the steam whistle drowns out the judges"
+  },
+  "flying-visit": {
+    "name": "Flying Visit",
+    "news_hook": "Bird counts and seasonal migration",
+    "keywords": [
+      "bird",
+      "counts",
+      "seasonal",
+      "migration"
+    ],
+    "character": "flying-visit",
+    "prop": "🛂",
+    "comic_angle": "Beat the flock as it flies off in the shape of a question mark"
+  },
+  "clock-work": {
+    "name": "Clock Work",
+    "news_hook": "Daylight saving debates and clock restorations",
+    "keywords": [
+      "daylight",
+      "saving",
+      "debates",
+      "clock",
+      "restorations"
+    ],
+    "character": "clock-work",
+    "prop": "⏰",
+    "comic_angle": "Beat the hour or twelve tiny doors burst open at once"
+  }
 }

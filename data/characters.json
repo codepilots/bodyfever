@@ -1,0 +1,202 @@
+{
+  "orbit": {
+    "name": "a homesick moon",
+    "icon": "🌙"
+  },
+  "poll-position": {
+    "name": "a ballot box in running shoes",
+    "icon": "🗳️"
+  },
+  "the-big-cheese": {
+    "name": "a prize cheddar",
+    "icon": "🧀"
+  },
+  "catwalk": {
+    "name": "a cat in enormous trousers",
+    "icon": "🐱"
+  },
+  "extra-time": {
+    "name": "a football with a moustache",
+    "icon": "⚽"
+  },
+  "bread-alert": {
+    "name": "a celebrity sourdough loaf",
+    "icon": "🍞"
+  },
+  "cold-front": {
+    "name": "a snowman on holiday",
+    "icon": "⛄"
+  },
+  "bean-there": {
+    "name": "a sleepy coffee bean",
+    "icon": "☕"
+  },
+  "golden-beak": {
+    "name": "a pigeon in a tuxedo",
+    "icon": "🐦"
+  },
+  "lost-luggage": {
+    "name": "a suitcase full of socks",
+    "icon": "🧳"
+  },
+  "jurassic-lark": {
+    "name": "a pocket dinosaur",
+    "icon": "🦖"
+  },
+  "bot-spot": {
+    "name": "a robot vacuum in a wig",
+    "icon": "🤖"
+  },
+  "vinyl-verdict": {
+    "name": "a spinning disco potato",
+    "icon": "🥔"
+  },
+  "whale-mail": {
+    "name": "a whale wearing water wings",
+    "icon": "🐋"
+  },
+  "market-moo": {
+    "name": "a tiny bull in a tie",
+    "icon": "🐂"
+  },
+  "tea-time": {
+    "name": "a biscuit in a life jacket",
+    "icon": "🍪"
+  },
+  "crown-jewels": {
+    "name": "a corgi with a sceptre",
+    "icon": "🐶"
+  },
+  "glow-show": {
+    "name": "a glowworm in shades",
+    "icon": "🪲"
+  },
+  "rail-snail": {
+    "name": "a snail with a season ticket",
+    "icon": "🐌"
+  },
+  "rocket-salad": {
+    "name": "an astronaut lettuce",
+    "icon": "🥬"
+  },
+  "book-worm": {
+    "name": "a worm in reading glasses",
+    "icon": "🪱"
+  },
+  "peak-drama": {
+    "name": "a mountain goat with a selfie stick",
+    "icon": "🐐"
+  },
+  "plug-life": {
+    "name": "a hamster in an electric car",
+    "icon": "🐹"
+  },
+  "big-scoop": {
+    "name": "a triple-decker ice cream",
+    "icon": "🍦"
+  },
+  "pixel-pickle": {
+    "name": "a blocky gherkin",
+    "icon": "🥒"
+  },
+  "opera-flop": {
+    "name": "a soprano frog",
+    "icon": "🐸"
+  },
+  "pot-luck": {
+    "name": "a vase with sticky-out ears",
+    "icon": "🏺"
+  },
+  "buzz-budget": {
+    "name": "a bee with a briefcase",
+    "icon": "🐝"
+  },
+  "offside": {
+    "name": "a kangaroo in cricket pads",
+    "icon": "🦘"
+  },
+  "sauce-code": {
+    "name": "a tomato with a laptop",
+    "icon": "🍅"
+  },
+  "deep-dish": {
+    "name": "a pizza slice in scuba gear",
+    "icon": "🍕"
+  },
+  "wind-bag": {
+    "name": "a windswept garden gnome",
+    "icon": "🧙"
+  },
+  "panda-monium": {
+    "name": "a panda with a packed lunch",
+    "icon": "🐼"
+  },
+  "stamp-duty": {
+    "name": "a first-class duck",
+    "icon": "🦆"
+  },
+  "gold-rush": {
+    "name": "a nugget with a monocle",
+    "icon": "🪙"
+  },
+  "city-slicker": {
+    "name": "a skyscraper in slippers",
+    "icon": "🏢"
+  },
+  "net-profit": {
+    "name": "a tennis ball with a mullet",
+    "icon": "🎾"
+  },
+  "pumpkin-panic": {
+    "name": "a pumpkin the size of a bus",
+    "icon": "🎃"
+  },
+  "ocean-commotion": {
+    "name": "an octopus in eight trainers",
+    "icon": "🐙"
+  },
+  "ring-leader": {
+    "name": "a planet with a hula hoop",
+    "icon": "🪐"
+  },
+  "road-rage": {
+    "name": "a traffic cone on roller skates",
+    "icon": "🚧"
+  },
+  "fancy-feet": {
+    "name": "a penguin in tap shoes",
+    "icon": "🐧"
+  },
+  "cloud-nine": {
+    "name": "a raincloud wearing wellies",
+    "icon": "🌧️"
+  },
+  "tooth-fairy": {
+    "name": "a sabre-toothed fairy",
+    "icon": "🧚"
+  },
+  "oil-change": {
+    "name": "an olive in racing goggles",
+    "icon": "🫒"
+  },
+  "red-carpet": {
+    "name": "a velvet rope with eyebrows",
+    "icon": "🎟️"
+  },
+  "wheel-deal": {
+    "name": "a unicycling baguette",
+    "icon": "🥖"
+  },
+  "treble-trouble": {
+    "name": "a singing kettle",
+    "icon": "🫖"
+  },
+  "flying-visit": {
+    "name": "a migratory goose with a passport",
+    "icon": "🪿"
+  },
+  "clock-work": {
+    "name": "a cuckoo with jet lag",
+    "icon": "🕰️"
+  }
+}

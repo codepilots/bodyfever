@@ -1,0 +1,14 @@
+{
+  "launch": ["squat", "calf-raises", "knee-lifts"],
+  "press": ["mini-squats", "knee-bends", "squat"],
+  "dodge": ["squat", "mini-squats", "knee-bends"],
+  "inflate": ["biceps-curls", "squat", "shoulder-rolls"],
+  "smash": ["pull-up", "wide-squat", "knee-lifts"],
+  "reel": ["biceps-curls", "wide-pull-up", "pull-up"],
+  "freeze": ["chest-stretch", "upper-back-stretch", "posture"],
+  "balance": ["posture", "chest-stretch", "upper-back-stretch"],
+  "beat": ["march-on-the-spot", "heel-digs", "squat"],
+  "race": ["march-on-the-spot", "knee-lifts", "heel-digs"],
+  "charge": ["shoulder-rolls", "calf-raises", "biceps-curls"],
+  "stack": ["squat", "wide-squat", "sideways-bend"]
+}
