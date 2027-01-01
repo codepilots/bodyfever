@@ -20,15 +20,14 @@
     <main class="wrap">
       <header class="bar">
         <h1 class="logo">BODY<span>FEVER</span></h1>
-        <p class="tag">webcam fitness microgames</p>
+        <div id="newsbar">
+          <button type="button" id="daily" disabled>PLAY DAILY SHOW</button>
+          <span id="bulletin" hidden><b>BF NEWS</b> <span id="ticker" aria-live="polite"></span></span>
+          <span id="teaser"><strong id="feed-label">Mixed news</strong> · Five stories. One boss.</span>
+        </div>
         <button id="open-settings" class="settings-button" type="button">⚙ Settings</button>
       </header>
 
-      <div id="newsbar">
-        <button type="button" id="daily" disabled>PLAY DAILY SHOW</button>
-        <span id="bulletin" hidden><b>BF NEWS</b> <span id="ticker" aria-live="polite"></span></span>
-        <span id="teaser"><strong id="feed-label">Mixed news</strong> · Five stories. One boss.</span>
-      </div>
       <section class="stage" id="stage">
         <canvas id="field" aria-hidden="true"></canvas>
         <video id="video" playsinline muted></video>
@@ -84,7 +83,7 @@
         </section>
         <div class="gate" id="gate">
           <div class="gate-card">
-            <p class="gate-kicker">PROTOTYPE 01</p>
+            <p class="gate-kicker">WEBCAM FITNESS MICROGAMES</p>
             <p class="gate-title">MOVE TO WIN</p>
             <p class="gate-sub">
               Pick a move, get yourself in frame and beat the target. Only do moves that feel comfortable.
@@ -184,13 +183,51 @@
         </div>
       </dialog>
 
+      <dialog id="credits-screen" aria-labelledby="credits-heading">
+        <header class="settings-header">
+          <h2 id="credits-heading">Credits</h2>
+          <button type="button" id="close-credits">Done</button>
+        </header>
+        <p class="settings-intro">A game by Autumn Thomson. Our code is open source under the <a href="https://github.com/codepilots/bodyfever/blob/master/LICENSE">MIT licence</a>.</p>
+        <div class="settings-grid">
+          <section class="settings-card">
+            <h3>Made with Gemini</h3>
+            <p>The <a href="https://ai.google.dev/gemini-api/docs">Gemini API</a> builds the daily show. It screens the news, picks a game for each story, writes the lines and draws the props and backdrops.</p>
+            <p>Gemini text to speech reads the news and directions.</p>
+          </section>
+          <section class="settings-card">
+            <h3>News</h3>
+            <p>Stories and summaries: <a href="https://en.wikipedia.org/wiki/Portal:Current_events">Wikipedia contributors</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Shortened and adapted for speech.</p>
+            <p>Trending topics: Wikimedia pageviews data, Wikimedia REST API (<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>).</p>
+          </section>
+          <section class="settings-card">
+            <h3>Movements</h3>
+            <p>Move names and links: <a href="https://www.nhs.uk/live-well/exercise/">NHS Live Well</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Not endorsed by the NHS.</p>
+          </section>
+          <section class="settings-card">
+            <h3>Characters</h3>
+            <p>Avatar bodies: <a href="https://quaternius.itch.io/universal-base-characters">Universal Base Characters by Quaternius</a> (CC0), with our own clothes, colours and most of the hair.</p>
+          </section>
+          <section class="settings-card">
+            <h3>Software and models</h3>
+            <ul>
+              <li><a href="https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker">MediaPipe Pose Landmarker</a> by Google follows your movement (Apache-2.0)</li>
+              <li><a href="https://threejs.org/">three.js</a> draws your avatar (MIT)</li>
+              <li><a href="https://github.com/vladmandic/face-api">face-api</a> guesses your avatar’s starting body (MIT), using TensorFlow.js (Apache-2.0)</li>
+              <li><a href="https://github.com/dsojevic/profanity-list">Profanity list</a> by David Sojevic helps keep the show clean (MIT)</li>
+            </ul>
+          </section>
+          <section class="settings-card">
+            <h3>Your camera</h3>
+            <p>Movement tracking and the body guess run on your device. Camera pictures are never sent anywhere.</p>
+            <p><a href="https://github.com/codepilots/bodyfever/blob/master/CREDITS.md">Full credits and licence notes</a></p>
+          </section>
+        </div>
+      </dialog>
+
       <footer class="foot">
-        <a href="https://en.wikipedia.org/wiki/Portal:Current_events">Wikipedia contributors, CC BY-SA 4.0</a> · Wikimedia pageviews (CC0)<br />
-        Pose: MediaPipe Pose Landmarker (Apache-2.0) · avatar: three.js (MIT), Quaternius characters (CC0) ·
-        body guess: face-api (MIT) · runs on-device<br />
-        Move names and links from NHS Live Well. Contains public sector information licensed under the
-        <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
-        Not endorsed by the NHS.
+        News: <a href="https://en.wikipedia.org/wiki/Portal:Current_events">Wikipedia contributors, CC BY-SA 4.0</a>
+        <button type="button" id="open-credits">Credits</button>
       </footer>
     </main>
 

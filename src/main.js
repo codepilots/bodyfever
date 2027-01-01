@@ -68,6 +68,8 @@ feedSelect.addEventListener("change",updateFeed);
 updateFeed();
 $("open-settings").onclick=()=>settingsDialog.showModal();
 $("close-settings").onclick=()=>settingsDialog.close();
+$("open-credits").onclick=()=>$("credits-screen").showModal();
+$("close-credits").onclick=()=>$("credits-screen").close();
 
 let detector = null;
 let move = null;
@@ -469,7 +471,6 @@ function loop() {
   if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    els.stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
   }
 
   let result = null;

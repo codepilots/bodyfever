@@ -9,7 +9,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **What it is:** the exercise list used for microgame vocabulary — the reviewed NHS Live Well exercise pages: strength, balance, flexibility, sitting, the **warm-up routine** (`how-to-warm-up-before-exercising`) and **stretch routine** (`how-to-stretch-after-exercising`), the Strength and Flex how-to videos, and the Fitness Studio video series (aerobic videos; strength and resistance / "Body Blast"). We store **names, links and short dose phrases only** (57 entries) in `data/nhs-exercises.json`; instructions are linked out to the NHS page rather than republished.
 - **Where:** <https://www.nhs.uk/live-well/exercise/> — fetched politely (9 page requests, 1.5 s apart) by `scripts/fetch-nhs-exercises.py`; robots.txt allows `/live-well/`.
 - **Licence:** Open Government Licence v3.0 — <https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/>.
-- **Attribution (required):** "Contains public sector information licensed under the Open Government Licence v3.0." Also stated in the app's start gate / footer.
+- **Attribution (required):** "Contains public sector information licensed under the Open Government Licence v3.0." Also stated on the app's Credits screen.
 - **Review status at fetch (2027-01-01):** warm-up page 2026-12-08 (next 2029-12-08), stretch page 2026-03-16, video pages 2026-12-08 (next 2029-12-08), Strength & Flex videos 2025-05-03 (next 2028-05-03), strength 2024-02-28 (next 2027-02-28), sitting 2024-01-18 (next 2027-01-18); **balance (reviewed 2023-11-07, due 2026-11-07) and flexibility (reviewed 2023-11-20, due 2026-11-20) are past their next-review dates** — flagged in the JSON `reviewDue` fields.
 - **No NHS images or video are used.**
 
