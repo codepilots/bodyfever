@@ -164,7 +164,8 @@ test("camera dodge gives the full stand, duck, hold, stand sequence",()=>{
     assert.equal(at(0,.1,100),"Stand up");
     assert.equal(at(0,.4,900),"Duck");
     assert.equal(at(1,.6,1300),"Hold");
-    assert.equal(at(1,.8,1700),"Stand up");
+    assert.equal(at(1,.8,1700),undefined,"keep holding until it has gone");
+    assert.equal(at(1,.9,2000),"Stand up");
     assert.ok(directions(game).includes("Hold"));
   }
 });

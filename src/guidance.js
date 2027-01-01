@@ -1,4 +1,5 @@
 import {MOVES} from "./moves.js";
+import {DODGE} from "./round.js";
 
 const REPEAT=3000;
 const framing=["Step into view","Step back","Stand still"];
@@ -52,7 +53,7 @@ function direction(game,out,s,found){
     return out.calibrating?movementCue(move,out):framing[1];
   }
   if(game.key==="dodge"){
-    if(s.phase<.32 || s.phase>.77) return "Stand up";
+    if(s.phase<DODGE.warn || s.phase>=DODGE.gone) return "Stand up";
     return out.step>0?"Hold":"Duck";
   }
   // Leave time to react before the scoring window closes.

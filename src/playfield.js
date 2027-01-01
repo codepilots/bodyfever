@@ -1,3 +1,4 @@
+import {DODGE} from "./round.js";
 import {COLORS,FLOOR,paintArt} from "./art.js";
 import {createStaging} from "./staging.js";
 
@@ -231,13 +232,13 @@ export function playfield(canvas,props){
         break;
       case "dodge": {
         // It waits at the side, then flies over at head height while the player ducks.
-        const y=down?head.y-51:head.y, go=(s.phase-.5)/.45;
-        const from=middle-side-20, x=go<0?from+Math.sin(t*30)*(s.phase>.31?4:0):from+go*(side*2+90);
-        if(s.phase>.31 && go<1){
+        const y=down?head.y-51:head.y, go=(s.phase-.5)/.44;
+        const from=middle-side-20, x=go<0?from+Math.sin(t*30)*(s.phase>DODGE.warn?4:0):from+go*(side*2+90);
+        if(s.phase>DODGE.warn && go<1){
           if(go>0) for(let i=1;i<4;i++) line({x:x-big*.4-i*16,y:y-24+i*12},{x:x-big*.4-i*16-34,y:y-24+i*12},milk,5);
           prop(star,x,y,big*.85,go>0?go*5:0);
         }
-        if(s.phase>.31 && go<0) type("!",from,y-big*.62,44,pink);
+        if(s.phase>DODGE.warn && go<0) type("!",from,y-big*.62,44,pink);
         break;
       }
       case "inflate": {
