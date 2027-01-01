@@ -1,0 +1,68 @@
+// Cartoon sound effects, made from oscillators and noise. No recordings.
+import {audioOut} from "./narrator.js";
+
+const LOUD=.3; // quieter than the host
+let noiseBuffer;
+
+/** A note that slides from one pitch to another. */
+function note({context,to},at,from,until,length,{type="square",gain=1,wobble=0,rate=6}={}){
+  const o=context.createOscillator(), g=context.createGain(), t=context.currentTime+at;
+  o.type=type;
+  o.frequency.setValueAtTime(from,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20,until),t+length);
+  if(wobble){
+    const w=context.createOscillator(), d=context.createGain();
+    w.frequency.value=rate; d.gain.value=wobble;
+    w.connect(d); d.connect(o.frequency); w.start(t); w.stop(t+length);
+  }
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(LOUD*gain,t+.012);
+  g.gain.setValueAtTime(LOUD*gain,t+length*.6);
+  g.gain.exponentialRampToValueAtTime(.0001,t+length);
+  o.connect(g); g.connect(to); o.start(t); o.stop(t+length+.02);
+}
+/** A burst of filtered noise: cymbals, splats, whooshes. */
+function hiss({context,to},at,length,from,until,{gain=1,type="bandpass",q=.8}={}){
+  if(noiseBuffer?.sampleRate!==context.sampleRate){
+    noiseBuffer=context.createBuffer(1,context.sampleRate,context.sampleRate);
+    const data=noiseBuffer.getChannelData(0);
+    for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+  }
+  const s=context.createBufferSource(), f=context.createBiquadFilter(), g=context.createGain(), t=context.currentTime+at;
+  s.buffer=noiseBuffer; s.loop=true;
+  f.type=type; f.Q.value=q;
+  f.frequency.setValueAtTime(from,t); f.frequency.exponentialRampToValueAtTime(until,t+length);
+  g.gain.setValueAtTime(LOUD*gain,t); g.gain.exponentialRampToValueAtTime(.0001,t+length);
+  s.connect(f); f.connect(g); g.connect(to); s.start(t); s.stop(t+length);
+}
+const thump=(a,at,gain=1.6)=>note(a,at,170,42,.22,{type:"sine",gain});
+const splat=(a,at)=>{ thump(a,at,2); hiss(a,at,.28,1800,250,{gain:1.6}); };
+const crash=(a,at)=>hiss(a,at,1.1,7000,4200,{gain:.9,type:"highpass"});
+const up=2**(1/12);
+
+const ENDINGS={
+  orbit(a){ note(a,.05,180,1400,.5,{type:"sine"}); note(a,.6,900,300,.25,{type:"triangle",gain:1.6}); crash(a,.6); },
+  grow(a){ for(let i=0;i<4;i++) note(a,i*.23,200+i*90,300+i*120,.18,{type:"triangle"}); splat(a,.95); crash(a,.95); },
+  tower(a){ for(let i=0;i<7;i++){ thump(a,.12+i*.14); note(a,.12+i*.14,260*up**(i*2),250*up**(i*2),.1); } crash(a,1); },
+  stampede(a){ for(let i=0;i<10;i++) thump(a,i*.085,1); hiss(a,0,.9,400,3200); crash(a,1); },
+  disco(a){ for(let i=0;i<5;i++){ thump(a,.1+i*.24); hiss(a,.22+i*.24,.06,8000,8000,{gain:.5}); } },
+  page(a){ hiss(a,0,.5,300,2600); thump(a,.5,2); note(a,.75,1900,1900,.35,{type:"triangle",gain:.9}); },
+  splat(a){ note(a,0,1500,300,.36,{type:"sine"}); splat(a,.38); note(a,1.1,900,240,1,{type:"sine",gain:.5,wobble:25,rate:9}); },
+  fizzle(a){ for(let i=0;i<7;i++) note(a,i*.1,70+i*9,80+i*9,.08,{type:"sawtooth",gain:.7}); hiss(a,.75,.35,2600,500); thump(a,1.35); },
+  bury(a){ for(let i=0;i<11;i++) thump(a,.12+i*.095,1.1); note(a,1.35,300,900,.16,{type:"sine"}); note(a,1.6,900,1100,.12,{type:"sine"}); },
+  deflate(a){ note(a,.3,330,75,1.4,{type:"sawtooth",gain:.8,wobble:55,rate:31}); thump(a,1.75); },
+  melt(a){ note(a,.25,700,90,1.4,{type:"triangle",wobble:30,rate:7}); note(a,1.7,300,700,.09,{type:"sine"}); },
+  snail(a){ [392,392,392,523].forEach((f,i)=>note(a,.5+i*.17,f,f,.14,{type:"square",gain:.6})); }
+};
+function fanfare(a,at){ [523,659,784,1047].forEach((f,i)=>note(a,at+i*.085,f,f,i===3?.5:.09,{gain:.55})); }
+function trombone(a,at){ [233,220,208].forEach((f,i)=>note(a,at+i*.24,f,f*.98,.22,{type:"sawtooth",gain:.5})); note(a,at+.72,196,175,.7,{type:"sawtooth",gain:.5,wobble:7}); }
+
+/** Never let a missing or blocked sound stop the game. */
+const safely=(play,a)=>{ try { a??=audioOut(); if(a) play(a); } catch { /* Silence is fine. */ } };
+
+export const sounds=Object.keys(ENDINGS);
+// `out` sends the sound somewhere else: the highlight reel records its own.
+export const playTitle=out=>safely(a=>{ hiss(a,0,.3,300,3000); thump(a,.3,2); crash(a,.3); },out);
+/** Each rep sounds higher than the one before. */
+export const playHit=(number,out)=>safely(a=>{ const f=330*up**(Math.min(12,number)*2); thump(a,0,2); note(a,0,f,f*2,.13,{gain:.7}); hiss(a,0,.16,5000,1500,{gain:.7}); },out);
+export const playEnding=(name,won,out)=>safely(a=>{ ENDINGS[name]?.(a); won?fanfare(a,.72):trombone(a,1); },out);

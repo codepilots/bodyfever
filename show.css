@@ -129,3 +129,17 @@ body:has(.on-air) { overflow:hidden }
 
 #rec-sign { position:absolute; left:2%; bottom:30%; z-index:3; padding:.3em .6em; border-radius:8px; background:#17112acc; color:#ff5763; font:900 16px system-ui,sans-serif; pointer-events:none }
 #rec-sign[hidden] { display:none }
+
+/* Title slams, rep hits and endings cover the whole stage, but not the buttons. */
+#spectacle { position:absolute; inset:0; width:100%; height:100%; z-index:4; pointer-events:none }
+#show-controls { z-index:5 }
+
+#reel { margin:22px 0; padding:18px; background:#191435; color:#fff8db; text-align:center; font-family:system-ui,sans-serif }
+#reel[hidden], #reel [hidden] { display:none }
+#reel h3 { margin:0 0 12px; font-size:24px; font-weight:900 }
+#reel :is(canvas,video) { display:block; width:min(100%,320px); aspect-ratio:9/16; margin:0 auto; border-radius:14px; background:#000 }
+#reel-progress { width:min(100%,320px); margin-top:12px; accent-color:var(--lime) }
+#reel-status { min-height:1.4em; margin:10px 0 }
+#reel-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center }
+#reel-actions :is(button,a) { border:0; border-radius:10px; padding:13px 18px; min-height:48px; box-sizing:border-box; font:900 16px/22px system-ui; cursor:pointer; background:var(--lime); color:#191435; text-decoration:none }
+#reel-actions a { background:#4a4378; color:#fff }

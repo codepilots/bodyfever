@@ -83,6 +83,7 @@
           </div>
           <div id="effort" hidden aria-hidden="true"><i></i></div>
           <div id="prompt"><strong id="cue" aria-live="polite"></strong><span id="detail"></span></div>
+          <canvas id="spectacle" aria-hidden="true"></canvas>
         </section>
         <div class="gate" id="gate">
           <div class="gate-card">
@@ -104,6 +105,20 @@
         <strong id="headline"></strong>
         <canvas id="front-picture" role="img" width="640" height="400" hidden></canvas>
         <p id="byline"></p>
+        <section id="reel" hidden aria-labelledby="reel-title">
+          <h3 id="reel-title">Your highlight reel</h3>
+          <canvas id="reel-film" role="img" aria-label="Your highlight reel being made" width="720" height="1280"></canvas>
+          <video id="reel-video" controls playsinline loop hidden></video>
+          <progress id="reel-progress" aria-label="Making your reel" max="1" value="0"></progress>
+          <p id="reel-status" role="status"></p>
+          <div id="reel-actions" hidden>
+            <button type="button" data-site="x">Post to X</button>
+            <button type="button" data-site="instagram">Instagram</button>
+            <button type="button" data-site="youtube">YouTube</button>
+            <button type="button" data-site="tiktok">TikTok</button>
+            <a id="reel-save">Save video</a>
+          </div>
+        </section>
         <ol id="scores"></ol>
         <details>
           <summary>Transcript and sources</summary>
@@ -141,6 +156,13 @@
               <option value="5">5 reps</option>
             </select>
             <p class="settings-help">Includes the boss. In hold rounds, this is the number of seconds.</p>
+            <label for="reel-select">Highlight reel</label>
+            <select id="reel-select">
+              <option value="avatar">Show my avatar</option>
+              <option value="camera">Show my camera picture</option>
+              <option value="off">Don’t make one</option>
+            </select>
+            <p class="settings-help">Made on this device after each show. Nothing is uploaded unless you post it.</p>
             <label class="settings-check"><input type="checkbox" id="settings-sound" checked> Spoken news and directions</label>
           </section>
           <section class="settings-card">

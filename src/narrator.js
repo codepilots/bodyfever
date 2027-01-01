@@ -149,6 +149,35 @@ export function speaking(){
   return Boolean(source || utterance) && performance.now()<deadline;
 }
 
+/** Where sound effects go, or null when sound is off or not allowed yet. */
+let effects;
+export function audioOut(){
+  if(muted || context?.state!=="running") return null;
+  if(!effects){ effects=context.createGain(); effects.connect(context.destination); }
+  effects.gain.value=1;
+  return {context,to:effects};
+}
+
+/** The recorded voice for a line, if it was downloaded. */
+export const voiceFor=text=>cues.get(text)?.buffer ?? null;
+
+/** Sound for the highlight reel: always recorded, and heard live only when sound is on. */
+export async function reelAudio(){
+  try {
+    await Promise.race([context.resume(),new Promise(resolve=>setTimeout(resolve,1000))]);
+    if(context.state!=="running") return null;
+    const to=context.createGain(), tape=context.createMediaStreamDestination(), heard=context.createGain();
+    to.connect(tape); to.connect(heard); heard.connect(context.destination);
+    heard.gain.value=muted?0:1;
+    const say=buffer=>{
+      if(!buffer) return;
+      const voice=context.createBufferSource();
+      voice.buffer=buffer; voice.connect(to); voice.start();
+    };
+    return {context,to,stream:tape.stream,say,close(){ to.disconnect(); heard.disconnect(); }};
+  } catch { return null; }
+}
+
 function updateSound(){
   sound.textContent=muted?"Sound off":"Sound on";
   sound.setAttribute?.("aria-pressed",String(!muted));
@@ -158,7 +187,7 @@ function setMuted(value){
   muted=value;
   saveSettings({muted});
   updateSound();
-  if(muted) stop();
+  if(muted){ stop(); if(effects) effects.gain.value=0; }
   else resumeAudio().then(play);
 }
 updateSound();

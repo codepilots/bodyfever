@@ -1,15 +1,19 @@
-import {settings} from "./settings.js";
+import {settings,saveSettings} from "./settings.js";
 import {NEWS_FEEDS} from "./news-feeds.js";
 import {bulletin,exerciseName,lineup,shorten} from "./broadcast-script.js";
 import {framingHint} from "./framing.js";
 import {createGuide,directions,tips} from "./guidance.js";
-import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
+import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence,reelAudio,voiceFor} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createCloseup} from "./closeup.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
+import {createSpectacle,plan,ENDING} from "./spectacle.js";
+import {playEnding,playHit,playTitle} from "./effects.js";
+import {headlineOf} from "./headline.js";
+import {caption,createFilm,makeReel,post,videoType} from "./reel.js";
 
 const el=id=>document.getElementById(id);
 const stage=el("stage"), button=el("daily"), strip=el("bulletin"), panel=el("broadcast");
@@ -20,11 +24,23 @@ function text(id,value){
   if(id==="cue") node.classList.toggle("long",value.length>11);
 }
 const draw=playfield(el("field"),el("props"));
-let frame;
+const spectacle=createSpectacle(el("spectacle"),el("avatar"));
+let frame, big=null, payoffLine=null, film=null, camera=null;
 export function renderShow(anchors,now){
   if(!frame) return;
   const {game,s,out,end}=frame;
+  // Film what the player chose to share, and only that. The avatar has just been drawn.
+  if(film && settings().reel==="camera") film.grab(camera && {source:camera,mirror:!stage.classList.contains("rear"),photo:true},now);
+  else if(film && stage.classList.contains("avatar-on")) film.grab({source:el("avatar")},now);
   draw(game,s,out,anchors,s.done ? (now-end)/1000 : 0);
+  // The big moments go over everything. `big` is the newest: a title, a rep or the ending.
+  if(!big || big.game!==game) return;
+  const t=Math.max(0,(now-big.at)/1000);
+  for(const id of ["avatar","props","field"]) el(id).style.transform=spectacle.shake(t-(big.delay ?? 0),big.force);
+  const going=big.kind==="title"?spectacle.title(game,t)
+    :big.kind==="hit"?spectacle.hit(game,big.number,game.target,t)
+    :(spectacle.ending(game,big.won,big.line,big.tip,t),true);
+  if(!going){ big=null; spectacle.clear(); }
 }
 
 el("exit-show").onclick=()=>button.click();
@@ -39,7 +55,9 @@ function controls(active){
   playing=active;
   if(active) unlock();
   else silence();
-  frame=null;
+  frame=big=payoffLine=null;
+  spectacle.clear();
+  for(const id of ["avatar","props","field"]) el(id).style.transform="";
   el("audio-setup").hidden=!active;
   if(active) stage.requestFullscreen?.().catch(()=>{});
   else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
@@ -61,6 +79,8 @@ button.onclick=async()=>{
     return;
   }
   controls(true);
+  stopReel();
+  film=null;
   queue=null;
   game=null;
   waiting=Infinity;
@@ -89,6 +109,7 @@ button.onclick=async()=>{
     show=await response.json();
     if(current!==request || current.signal.aborted) return;
     results.length=0;
+    film=settings().reel!=="off" && videoType()?createFilm():null;
     queue=lineup(show);
     show.narration=queue.map((round,i)=>{
       const line=show.narration?.[i];
@@ -157,12 +178,16 @@ function next(now){
   game=queue.shift();
   // Show the stage and props while the introduction plays, with the clock frozen.
   frame={game,s:{elapsed:0,progress:0,phase:0},out:{step:0}};
+  big={kind:"title",game,at:now,force:14,delay:.3};
+  playTitle();
   text("cue","GET READY");
   text("detail",exerciseName(game));
   el("meter").value=0;
   el("timebar").style.transform="scaleX(1)";
   game.introUntil=now+1200;
   game.script=show.narration[results.length];
+  game.news=show.live?headlineOf({...game,summary:game.summary || game.script.text}):null;
+  if(game.key!=="boss") film?.start(game);
   speak(results.length);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
@@ -204,6 +229,8 @@ function frontPage({prop,backdrop}){
 }
 
 function paper(){
+  const footage=film;
+  film=null;
   controls(false);
   strip.hidden=true;
   const wins=results.slice(0,rounds).filter(x=>x.won);
@@ -233,8 +260,57 @@ function paper(){
     return item;
   }));
   el("edition").hidden=false;
-  el("edition").scrollIntoView({block:"nearest"});
+  el("edition").scrollIntoView({block:"start"});
+  const stories=results.slice(0,rounds).map(r=>r.game.news?.text).filter(Boolean);
+  filmReel(footage,{headline:el("headline").textContent,wins:wins.length,rounds,stories,live:Boolean(show.live),boss,prop:best.prop,day:show.day});
 }
+
+// The reel plays on the results page as it is recorded, then can be watched and posted.
+let reelJob, reelUrl;
+function stopReel(){
+  reelJob?.abort();
+  reelJob=null;
+  el("reel").hidden=true;
+  el("reel-video").pause();
+  el("reel-video").removeAttribute("src");
+  if(reelUrl) URL.revokeObjectURL(reelUrl);
+  reelUrl=null;
+}
+async function filmReel(footage,facts){
+  stopReel();
+  if(!footage?.scenes.length) return;
+  const job=reelJob=new AbortController(), {signal}=job;
+  el("reel").hidden=false;
+  el("reel-film").hidden=false;
+  for(const id of ["reel-video","reel-actions"]) el(id).hidden=true;
+  el("reel-progress").hidden=false;
+  text("reel-status","Cutting your reel…");
+  const audio=await reelAudio();
+  try {
+    if(signal.aborted) return;
+    const date=new Date(facts.day+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+    const video=await makeReel(el("reel-film"),{scenes:footage.scenes,cover:{...facts,date},credits:facts,audio,signal,
+      onProgress:(part,left)=>{ el("reel-progress").value=part; text("reel-status",`Cutting your reel… ${left} s`); }});
+    if(signal.aborted) return;
+    const name=`bodyfever-${facts.day}.${video.type.includes("mp4")?"mp4":"webm"}`, file=new File([video],name,{type:video.type});
+    reelUrl=URL.createObjectURL(video);
+    el("reel-video").src=reelUrl;
+    Object.assign(el("reel-save"),{href:reelUrl,download:name});
+    for(const button of el("reel-actions").querySelectorAll("button")) button.onclick=async()=>{
+      const note=await post(button.dataset.site,file,caption(facts,button.dataset.site),{save:()=>el("reel-save").click()});
+      if(note) text("reel-status",note);
+    };
+    el("reel-film").hidden=el("reel-progress").hidden=true;
+    for(const id of ["reel-video","reel-actions"]) el(id).hidden=false;
+    text("reel-status","Ready! Only you can see it until you post it.");
+  } catch {
+    if(signal.aborted) return;
+    for(const id of ["reel-film","reel-progress"]) el(id).hidden=true;
+    text("reel-status","Your browser couldn’t make the reel this time.");
+  } finally { audio?.close(); }
+}
+el("reel-select").value=settings().reel;
+el("reel-select").onchange=()=>saveSettings({reel:el("reel-select").value});
 
 // The bar fills with the movement. Full means it counted.
 function showEffort({amount}){
@@ -270,6 +346,9 @@ export const currentRound=()=>game?.introUntil?null:game;
 
 export function broadcast(pose,now,landmarks,picture){
   button.disabled=!stage.classList.contains("live");
+  // The host waits for the picture to land before telling the joke.
+  if(playing && payoffLine && now>=payoffLine.at){ guideCue(payoffLine.text); payoffLine=null; }
+  camera=picture?.source ?? null;
   if(!playing || !queue || now<waiting) return;
   if(!game){
     if(speaking()) return;
@@ -297,20 +376,32 @@ export function broadcast(pose,now,landmarks,picture){
   if(unseen) game.unseen=(game.unseen ?? 0)+1;
   game.frames=(game.frames ?? 0)+1;
   if(help.cue) text("cue",help.cue.toUpperCase());
+  // Every full rep, second or bar is a hit. A bar that drains and refills is not a new one.
+  const reached=Math.floor(s.progress*game.target+.00001);
+  if(reached>(game.reached ?? 0) && !s.done){
+    game.reached=reached;
+    big={kind:"hit",game,at:now,number:reached,force:10+reached*3};
+    playHit(reached);
+    if(game.key!=="boss") film?.hit(reached,now);
+  }
   if(s.done){
     endGuide();
     const payoff=s.won?game.script.win:game.script.miss;
-    guideCue(payoff);
     const why=s.won?"":reason(game);
     showEffort({});
     closeup.hide();
     game.won=s.won;
+    if(game.key!=="boss") film?.finish({won:s.won,line:payoff,speech:voiceFor(payoff)},now);
     results.push({game,won:s.won,why});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");
-    text("detail",why || payoff);
+    text("detail",[payoff,why].filter(Boolean).join(" "));
+    const [,win,miss]=plan(game);
+    big={kind:"ending",game,at:now,won:s.won,line:payoff.replace(/^(Relax|Stand up)\. /,""),tip:why,force:22,delay:.35};
+    playEnding(s.won?win:miss,s.won);
+    payoffLine={text:payoff,at:now+(s.won?750:1000)};
     text("ticker",game.title+" • "+payoff);
-    waiting=now+1800;
+    waiting=now+ENDING*1000;
     game=null;
   }
   return out;
