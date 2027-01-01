@@ -16,13 +16,22 @@ async function read(url, options = {}) {
   return response.json();
 }
 
+// Keep short event summaries only. Ignore navigation, parent lists and source links.
+export function eventTopics(html) {
+  return html.split(/<div class="current-events-content(?: [^"]*)?">/).slice(1,11)
+    .flatMap(section=>section.split("</div>")[0].split("<li>").slice(1))
+    .map(item=>item.split("</li>")[0].replace(/<[^>]*>/g,"")
+      .replace(/(?:\s*\([^()]*\))+\s*$/,"").replaceAll("&amp;","&").trim())
+    .filter(line=>line.length>40 && safe(line) && /[.!?]$/.test(line)).slice(0,50);
+}
+
 async function topics(day) {
   const date = new Date(day);
   date.setUTCDate(date.getUTCDate()-1);
   const path = date.toISOString().slice(0,10).replaceAll("-","/");
   const feeds = await Promise.allSettled([
-    read("https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&titles=Portal:Current_events")
-      .then(d=>d.query.pages[0].extract.split("\n").filter(s=>s.length>45).slice(0,80)),
+    read("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&page=Portal:Current_events")
+      .then(d=>eventTopics(d.parse.text)),
     read("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"+path)
       .then(d=>d.items[0].articles.map(a=>a.article.replaceAll("_"," ")).filter(s=>!s.includes(":") && s!=="Main Page").slice(0,150)),
   ]);

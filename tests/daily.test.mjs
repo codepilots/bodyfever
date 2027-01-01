@@ -31,3 +31,11 @@ test("provider selection is grounded and fails closed",async t=>{
   rows[0].label="Deadly crash";
   assert.equal((await play()).live,false);
 });
+
+import {eventTopics} from "../api/daily.js";
+test("portal extracts only short safe stories from event sections",()=>{
+  const story="The first lunar concert is broadcast by the cheese orchestra.";
+  const html='<li>Navigation</li><div class="current-events-content description"><ul>'+
+    '<li><b>'+story+'</b> (Source)</li><li>A deadly crash is reported at the neighbouring airport.</li></ul></div>';
+  assert.deepEqual(eventTopics(html),[story]);
+});
