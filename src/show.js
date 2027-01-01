@@ -1,3 +1,5 @@
+import {lineup,instruction} from "./broadcast-script.js";
+import {unlock,prepare,speak,speaking,silence,warmingUp} from "./narrator.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createMoveDetector} from "./detectors.js";
@@ -23,6 +25,8 @@ let show,queue,game,detector,advance,waiting,request,playing=false;
 
 function controls(active){
   playing=active;
+  if(active) unlock();
+  else silence();
   frame=null;
   if(active) stage.requestFullscreen?.().catch(()=>{});
   else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
@@ -58,14 +62,8 @@ button.onclick=async()=>{
     show=await response.json();
     if(current!==request || current.signal.aborted) return;
     results.length=0;
-    // The two halves share one boss score and a combined 14-second limit.
-    const spare=["march-on-the-spot","biceps-curls","shoulder-rolls","calf-raises",
-      "mini-squats","sideways-bend","knee-lifts"].filter(id=>!show.games.some(g=>g.move===id));
-    queue=[...show.games,...spare.slice(0,2).map((move,i)=>({
-      key:"boss",title:"Stop the press",actor:{icon:"📰"},prop:"💥",icon:"📣",seconds:7,
-      speed:3,move,target:2,topic:"Boss • "+(i+1)+"/2",goal:"Jam the headline machine",
-      success:i?"Press stopped!":"One gear left!",failure:"The printer eats your lunch."
-    }))];
+    queue=lineup(show);
+    prepare(show.narration ?? queue.map(game=>({text:instruction(game)})));
     text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day+" • Good evening. The news has escaped. Catch it!");
     text("cue","GET READY");
     text("detail","Five rounds + boss");
@@ -90,6 +88,7 @@ function next(){
   text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / 5");
   text("game-name",game.title);
   text("goal",game.goal);
+  text("story",show.live && game.key!=="boss"?game.topic:"");
   panel.dataset.state="";
   el("score").dataset.unit=unit;
   text("ticker",[(show.live?"DAILY":"LOCAL"),game.key==="boss"?game.topic:
@@ -112,6 +111,18 @@ function paper(){
     item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.success:game.failure);
     return item;
   }));
+  el("transcript").replaceChildren(...results.map(({game},i)=>{
+    const item=document.createElement("li");
+    item.textContent=show.narration?.[i]?.text ?? instruction(game);
+    if(show.live && game.key!=="boss"){
+      const article=/[.!?]$/.test(game.topic)?"Portal:Current_events":encodeURIComponent(game.topic.replaceAll(" ","_"));
+      const link=document.createElement("a");
+      link.href="https://en.wikipedia.org/wiki/"+article;
+      link.textContent="Wikipedia";
+      item.append(" ",link);
+    }
+    return item;
+  }));
   el("edition").hidden=false;
   el("edition").scrollIntoView({block:"nearest"});
 }
@@ -130,11 +141,17 @@ export function broadcast(pose,now){
   button.disabled=!stage.classList.contains("live");
   if(!playing || !queue || now<waiting) return;
   if(!game){
+    if(speaking()) return;
+    if(!results.length && now<waiting+3000 && warmingUp()) return;
     next();
     if(!playing) { queue=null; return; }
   }
   const out=detector.update(pose,now);
   const s=advance(out,now);
+  if(!game.announced && s.ready){
+    game.announced=true;
+    speak(results.length);
+  }
   animate(s,out);
   text("clock",Math.ceil(s.left)+"s");
   const move=MOVES[game.move];

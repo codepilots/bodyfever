@@ -23,7 +23,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **What it is:** daily news summaries (editor-written bullets with source links) used as the "what's happening in the news" feed for microgame generation.
 - **Where:** <https://en.wikipedia.org/wiki/Portal:Current_events> — fetched through the MediaWiki API (`https://en.wikipedia.org/w/api.php`, page `Portal:Current_events/YYYY_Month_D`).
 - **Licence:** CC BY-SA 4.0 (Wikipedia text).
-- **Attribution (required):** "Wikipedia contributors, CC BY-SA 4.0" with a link to the portal page. Any adapted text from the page must stay under CC BY-SA 4.0; the generated game content uses the headlines as topics, not verbatim reproduction.
+- **Attribution (required):** "Wikipedia contributors, CC BY-SA 4.0" with a link to the portal page. Any adapted text from the page must stay under CC BY-SA 4.0; short text excerpts and spoken adaptations remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The results link to the portal and Wikipedia articles used for descriptions of trending topics.
 
 ### Wikimedia pageviews — top articles
 
@@ -65,6 +65,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 ### Gemini API (Google)
 
 - **What it is:** runtime generation of microgame parameters from today's news (called server-side; the API key never ships in browser code).
+- Gemini 3.8 Flash-Lite TTS reads the server-selected movement instructions and Wikipedia summaries with the Kore voice. Browser speech synthesis provides fallback playback.
 - **Terms:** Google APIs Terms of Service / Gemini API terms — <https://ai.google.dev/gemini-api/terms>.
 
 ## Assets

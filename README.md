@@ -54,7 +54,7 @@ See [CREDITS.md](CREDITS.md) for third-party libraries, models and data sources 
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licences: MediaPipe (`@mediapipe/tasks-vision`, Apache-2.0), pose models (Apache-2.0), three.js (MIT), face-api (MIT), Quaternius characters (CC0). News text from Wikipedia is CC BY-SA 4.0 and is summarised/attributed, not redistributed.
+MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licences: MediaPipe (`@mediapipe/tasks-vision`, Apache-2.0), pose models (Apache-2.0), three.js (MIT), face-api (MIT), Quaternius characters (CC0). Wikipedia summaries and their spoken adaptations remain under CC BY-SA 4.0.
 
 ## Daily edition
 
@@ -63,3 +63,11 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that
 Gemini 3.6 Flash directs five games at runtime. The server supplies filtered Wikipedia Current events snippets and recent Wikimedia pageview titles. Gemini chooses a source label, news theme, compatible rule and move, speed and target for each game. The server validates the entire selection, rejects repeats and joins it to local characters, props and outcomes. No camera data is sent. Editions are cached per process by UTC day. Missing keys, unavailable feeds or rejected responses produce a labelled rotating local edition.
 
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
+
+## Spoken show
+
+Play Daily Show enters fullscreen where supported. Use **Repeat** to hear the current round again, **Sound off** to mute, or **Exit show** to return to practice. The avatar interacts with props using projected joints. Camera landmarks provide the same attachment points while the avatar loads.
+
+The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues and news. Current Events summaries and short article introductions or descriptions come from Wikipedia contributors, CC BY-SA 4.0. Pageview topics are identified as trending. The results include transcripts and source links. Local fallback editions contain movement cues only.
+
+Serve both `GET /api/daily` and `GET /api/speech?id=…` with the same server environment. Only scripts from the day's programme can be synthesized. WAVs are keyed by model, voice, style and text. The server shares concurrent requests and reuses clips in memory and in the ignored `.cache/speech/` directory. Persistent reuse across restarts requires a writable persistent disk. Browser caching and Web Audio handle playback. If a clip is unavailable or late, the browser's speech synthesis reads the script when supported.

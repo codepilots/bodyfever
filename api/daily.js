@@ -1,3 +1,5 @@
+import {clipId} from "./speech.js";
+import {instruction,lineup} from "../src/broadcast-script.js";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import recipes from "../data/minigames.json" with {type:"json"};
 import themes from "../data/news-themes.json" with {type:"json"};
@@ -124,17 +126,53 @@ export async function cachedProgramme(day,key,{dir=cacheDir,make=programme}={}) 
   return show;
 }
 
+// Portal items are already short summaries. A pageview title is a trend, not
+// evidence that a particular event took place. Supply context from Wikipedia.
+export async function narrate(show) {
+  const titles=show.live?show.games.map(g=>g.topic).filter(t=>!/[.!?]$/.test(t) && !t.includes("|")):[];
+  const descriptions=new Map();
+  if(titles.length){
+    try {
+      const params=new URLSearchParams({action:"query",format:"json",formatversion:"2",
+        prop:"extracts|description",exintro:"1",explaintext:"1",exsentences:"1",exlimit:"5",
+        titles:titles.join("|")});
+      const result=await read("https://en.wikipedia.org/w/api.php?"+params);
+      for(const page of result.query.pages){
+        const first=page.extract?.replace(/\s*\([^()]*\)/g,"").trim();
+        const description=[first,page.description].find(s=>safe(s) && s.split(/\s+/).length<=15);
+        if(description) descriptions.set(page.title,description===first?first:page.title+", "+description+".");
+      }
+    } catch { /* Keep the attributed trending title. */ }
+  }
+  const narration=lineup(show).map(game=>{
+    let text=instruction(game);
+    if(game.key!=="boss" && show.live){
+      const story=titles.includes(game.topic)
+        ? "Trending on Wikipedia. "+(descriptions.get(game.topic)??game.topic+".")
+        : "In the news. "+game.topic;
+      text+=" "+story;
+    }
+    return {text,id:clipId(text)};
+  });
+  return {...show,narration};
+}
+
 // Coalesce concurrent requests and retry failed editions after five minutes.
 let cache;
-export default async function daily(req,res) {
-  if(req.method!=="GET") return res.writeHead(405).end();
+export async function currentShow() {
   const day=new Date().toISOString().slice(0,10);
   if(cache?.day!==day || Date.now()>=cache.retry) {
-    cache={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY)};
+    cache={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY).then(narrate)};
   }
   const entry=cache;
   const show=await entry.promise;
   if(!show.live && entry.retry===Infinity) entry.retry=Date.now()+300000;
+  return show;
+}
+
+export default async function daily(req,res) {
+  if(req.method!=="GET") return res.writeHead(405).end();
+  const show=await currentShow();
   res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"public, max-age=60, s-maxage=300"});
   res.end(JSON.stringify(show));
 }
