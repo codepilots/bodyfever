@@ -1,9 +1,9 @@
 import {newsFeed} from "./news-feeds.js";
-import {repsChoice,roundsChoice} from "./broadcast-script.js";
+import {repsChoice} from "./broadcast-script.js";
 
 const KEY="bodyfever.settings.v1";
 const defaults={
-  feed:"mixed", reps:0, rounds:5, body:"auto", hair:"", hairColor:"#3b2418", skin:"#c68a63",
+  feed:"mixed", reps:0, length:"standard", body:"auto", hair:"", hairColor:"#3b2418", skin:"#c68a63",
   muted:false, camera:"", cameraShape:"auto", zoom:null, practiceMove:"squat", practiceMode:"all", record:false, rotation:"auto", turn:0, reel:"avatar"
 };
 
@@ -21,7 +21,7 @@ export function normalizeSettings(value={}){
   return {
     feed:newsFeed(value.feed),
     reps:repsChoice(value.reps),
-    rounds:roundsChoice(value.rounds),
+    length:choice(value.length,["quick","standard","long"],value.rounds<=3?"quick":defaults.length),
     body:choice(value.body,["auto","female","male"],defaults.body),
     hair:choice(value.hair,["","ponytail","bob","curls","short","long"],defaults.hair),
     hairColor:color(value.hairColor,defaults.hairColor),

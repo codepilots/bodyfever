@@ -97,11 +97,11 @@ body:has(.on-air) { overflow:hidden }
   #prompt #detail:not(:empty) { font-size:5.9cqw }
 }
 
-#audio-setup {
+#audio-setup, #breather {
   position:absolute; inset:0; z-index:1; display:grid; place-items:center;
   padding: min(7cqw, 40px); background:#191435; pointer-events:auto; overflow:auto;
 }
-#audio-setup[hidden], #audio-setup button[hidden] { display:none }
+#audio-setup[hidden], #breather[hidden], #audio-setup button[hidden] { display:none }
 .audio-card { width:min(100%,520px); text-align:center; font-size:clamp(16px,3cqmin,22px); line-height:1.35 }
 .audio-kicker { color:var(--magenta); font-weight:900; letter-spacing:.08em; font-size:.7em }
 .audio-card h2 { font-size:clamp(26px,6cqmin,48px); line-height:1.05; margin:.4em 0 }
@@ -143,3 +143,7 @@ body:has(.on-air) { overflow:hidden }
 #reel-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center }
 #reel-actions :is(button,a) { border:0; border-radius:10px; padding:13px 18px; min-height:48px; box-sizing:border-box; font:900 16px/22px system-ui; cursor:pointer; background:var(--lime); color:#191435; text-decoration:none }
 #reel-actions a { background:#4a4378; color:#fff }
+#break-clock { margin:0; font-size:clamp(64px,22cqmin,160px); font-weight:1000; line-height:1; color:var(--lime); font-variant-numeric:tabular-nums }
+#finish-show { background:#39345b; color:white }
+.audio-actions button:disabled { opacity:.5; cursor:default }
+#scores .edition-name { list-style:none; counter-increment:list-item 0; margin:10px 0 2px -22px; font-weight:bold; text-transform:uppercase }

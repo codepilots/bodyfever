@@ -20,8 +20,8 @@ test("preparation deduplicates speech and retries only missing audio", async t=>
   });
   const {unlock,prepare,preload,silence}=await import("../src/narrator.js");
   unlock();
-  prepare([{id:"a",text:"Intro"}],[
-    {id:"a",text:"Intro"},{id:"b",text:"Lift"},{id:"c",text:"Miss"}
+  prepare([
+    {id:"a",text:"Intro"},{id:"a",text:"Intro"},{id:"b",text:"Lift"},{id:"c",text:"Miss"}
   ]);
   const progress=[];
   assert.deepEqual(await preload(p=>progress.push(p)),{

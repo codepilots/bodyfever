@@ -161,11 +161,11 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
 }
 
 /** Words to post with the reel. X gets a version that fits its limit. */
-export function caption({headline,wins,rounds,stories,live},site){
+export function caption({headline,wins,rounds,stories,live,past},site){
   const opening=`${headline}! I won ${wins} of ${rounds} ${rounds===1?"round":"rounds"} on Bodyfever, the game show you play by moving.`;
   const end=(live?"\n\nNews: Wikipedia contributors, CC BY-SA 4.0.":"")+"\n#Bodyfever";
   if(site==="x") return opening+end;
-  return opening+(stories.length?"\n\nIn today's news:\n"+stories.map(s=>"• "+s).join("\n"):"")+end;
+  return opening+(stories.length?(past?"\n\nIn the news that day:\n":"\n\nIn today's news:\n")+stories.map(s=>"• "+s).join("\n"):"")+end;
 }
 
 export const SITES={

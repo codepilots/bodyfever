@@ -1,12 +1,13 @@
 import {settings,saveSettings} from "./settings.js";
 import {NEWS_FEEDS} from "./news-feeds.js";
-import {bulletin,exerciseName,lineup,shorten} from "./broadcast-script.js";
+import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {framingHint} from "./framing.js";
 import {createGuide,directions,tips} from "./guidance.js";
-import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence,reelAudio,voiceFor} from "./narrator.js";
+import {guideCue,endGuide,unlock,prepare,preload,forget,resumeAudio,speaking,silence,reelAudio,voiceFor} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
+import {BREATHER,LENGTHS,dayLabel,editionsFor,highlights,replayLabel,runningOrder,shortName} from "./programme.js";
 import {createCloseup} from "./closeup.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
@@ -48,7 +49,7 @@ document.addEventListener("keydown",event=>{
   if(playing && event.key==="Escape") button.click();
 });
 const results=[];
-let rounds=5;
+let editions=[], turn=0, breather=null, replay=null;
 let show,queue,game,detector,advance,waiting,request,playing=false;
 
 function controls(active){
@@ -58,6 +59,8 @@ function controls(active){
   frame=big=payoffLine=null;
   spectacle.clear();
   for(const id of ["avatar","props","field"]) el(id).style.transform="";
+  breather=null;
+  el("breather").hidden=true;
   el("audio-setup").hidden=!active;
   if(active) stage.requestFullscreen?.().catch(()=>{});
   else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
@@ -65,16 +68,34 @@ function controls(active){
   panel.hidden=!active;
   el("open-settings").disabled=active;
   for(const id of ["move-select","next-btn"]) el(id).disabled=active;
-  button.textContent=active?"EXIT SHOW":"PLAY DAILY SHOW";
+  button.textContent=active?"EXIT SHOW":replay?"PLAY REPLAY":"PLAY DAILY SHOW";
 }
+
+/** Play a show from a previous day next, at once if the camera is on. */
+export function chooseReplay(choice){
+  replay=choice;
+  button.textContent=replay?"PLAY REPLAY":"PLAY DAILY SHOW";
+  el("teaser-show").hidden=Boolean(replay);
+  el("teaser-replay").hidden=!replay;
+  if(!replay) return;
+  text("replay-label",replayLabel(replay));
+  if(!button.disabled) button.click();
+}
+el("cancel-replay").onclick=()=>chooseReplay(null);
 
 button.onclick=async()=>{
   if(playing){
     request?.abort();
-    controls(false);
-    strip.hidden=true;
     closeup.hide();
     showEffort({});
+    game=queue=null;
+    // Leaving early still prints a front page for the rounds already played.
+    if(results.length) paper(true);
+    else {
+      controls(false);
+      chooseReplay(null);
+      strip.hidden=true;
+    }
     el("move-select").dispatchEvent(new Event("change"));
     return;
   }
@@ -83,13 +104,14 @@ button.onclick=async()=>{
   film=null;
   queue=null;
   game=null;
+  results.length=0;
   waiting=Infinity;
   el("audio-start").hidden=true;
   el("audio-retry").hidden=true;
   el("audio-progress").removeAttribute("value");
   text("audio-title","Preparing today's show");
   text("audio-status","Getting the headlines…");
-  text("audio-note","The full show downloads to your device before the first round.");
+  text("audio-note","The show downloads to your device before the first round.");
   el("edition").hidden=true;
   strip.hidden=false;
   text("ticker","Checking the newsroom…");
@@ -99,38 +121,70 @@ button.onclick=async()=>{
   el("scene").hidden=true;
   text("detail","Tuning in…");
   const current=request=new AbortController();
-  const {feed,reps}=settings();
-  rounds=settings().rounds;
-  const feedLabel=NEWS_FEEDS[feed];
-  text("audio-title","Preparing "+feedLabel);
+  const {feed,reps,length}=settings(), {signal}=current;
+  const used=new Set(), {games}=LENGTHS[length];
+  editions=editionsFor({length,feed,replay}).map(ask=>({...ask,reps}));
+  turn=0;
+  text("audio-title","Preparing "+NEWS_FEEDS[editions[0].feed]);
+  // The newsroom can work on every edition at once. Nothing else waits for the later ones.
+  for(const edition of editions){
+    edition.asked=ask(edition,signal);
+    edition.asked.catch(()=>{});
+  }
   try {
-    const response=await fetch("/api/daily?"+new URLSearchParams({feed,reps}),{signal:current.signal});
-    if(!response.ok) throw Error();
-    show=await response.json();
-    if(current!==request || current.signal.aborted) return;
-    results.length=0;
+    await open(editions[0],used);
+    if(current!==request || signal.aborted) return;
     film=settings().reel!=="off" && videoType()?createFilm():null;
-    queue=lineup(show);
-    show.narration=queue.map((round,i)=>{
-      const line=show.narration?.[i];
-      return line?.challenge ? line : bulletin(round,show.live && i<5?round.topic:"");
-    });
-    queue=shorten(queue,rounds);
-    show.narration=shorten(show.narration,rounds);
-    // Include framing, every movement step, and both endings for every round.
-    const texts=new Set(queue.flatMap((round,i)=>[
-      ...directions(round),show.narration[i].win,show.narration[i].miss
-    ]));
-    const supplied=new Map((show.cues ?? []).map(clip=>[clip.text,clip]));
-    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}),feed,reps);
-    text("ticker",(show.live?feedLabel:"LOCAL EDITION · "+feedLabel+" unavailable")+" • "+show.day);
+    ({show,queue}=editions[0]);
+    text("ticker",(replay?"REPLAY · "+replayLabel(replay):
+      (show.live?NEWS_FEEDS[show.feed]:"LOCAL EDITION · "+NEWS_FEEDS[show.feed]+" unavailable")+" • "+show.day));
+    current.used=used;
     await prepareAudio(current);
   } catch {
-    if(current.signal.aborted) return;
+    if(signal.aborted) return;
     controls(false);
     text("ticker","Newsroom offline. Retry the show or play a practice move.");
   }
 };
+
+async function ask({feed,reps,day},signal){
+  const response=await fetch("/api/daily?"+new URLSearchParams({feed,reps,...(day && {day})}),{signal});
+  if(!response.ok) throw Error("No show");
+  return response.json();
+}
+
+/** Turn a show from the server into an edition ready to play: its order and its speech. */
+async function open(edition,used){
+  const show=await edition.asked;
+  show.feed??=edition.feed;
+  const items=lineup(show).map((game,i)=>{
+    const line=show.narration?.[i];
+    return {game,script:line?.challenge?line:bulletin(game,show.live && game.key!=="boss"?game.topic:"")};
+  });
+  const queue=runningOrder(items,{games:LENGTHS[settings().length].games,used,live:show.live,
+    closing:editions.length>1 && edition===editions.at(-1)});
+  if(!queue.length) throw Error("Nothing new to play");
+  // Include framing, every movement step, and both endings for every round.
+  const supplied=new Map((show.cues ?? []).map(clip=>[clip.text,clip]));
+  const lines=queue.flatMap(({game,script})=>[script,
+    ...[...directions(game),script.win,script.miss].map(text=>supplied.get(text) ?? {text})]);
+  // Naming the day keeps the speech available if midnight passes during the show.
+  const speech=prepare(lines,{feed:edition.feed,reps:edition.reps,day:show.day});
+  Object.assign(edition,{show,queue,speech});
+}
+
+/** Get the later editions ready, one after another, while the first is played. */
+async function loadAhead(current){
+  for(const edition of editions.slice(1)){
+    try {
+      await open(edition,current.used);
+      if(current!==request || current.signal.aborted) return;
+      await preload(()=>{},edition.speech);
+      edition.ready=true;
+    } catch { edition.failed=true; }
+    if(current!==request || current.signal.aborted) return;
+  }
+}
 
 async function prepareAudio(current){
   el("audio-start").hidden=true;
@@ -143,15 +197,16 @@ async function prepareAudio(current){
     el("audio-progress").value=completed;
     text("audio-status",`${completed-missing} / ${total} clips ready`+
       (missing?` · ${missing} unavailable so far`:""));
-  });
+  },editions[0].speech);
   if(current!==request || current.signal.aborted || result.aborted) return;
   text("audio-title",result.missing?"Some speech is unavailable":"Ready to play!");
   const fallback=Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  const unavailable=show.live?"":"Live "+NEWS_FEEDS[show.feed ?? settings().feed]+" is unavailable. This is a local edition. ";
+  const unavailable=show.live?"":"Live "+NEWS_FEEDS[show.feed]+" is unavailable. This is a local edition. ";
+  const ready=editions.length>1?"The first edition is ready. The rest load while you play.":"All speech is downloaded and decoded. Tap start when you're ready.";
   text("audio-note",unavailable+(result.missing
     ?fallback?"Retry the missing clips, or start with your device’s voice for those lines."
       :"Retry the missing clips, or start with on-screen instructions for those lines."
-    :"All speech is downloaded and decoded. Tap start when you're ready."));
+    :ready));
   text("audio-start",result.missing?(fallback?"START WITH DEVICE VOICE":"START WITH MISSING AUDIO"):"START SHOW");
   el("audio-start").hidden=false;
   el("audio-retry").hidden=!result.missing;
@@ -168,14 +223,55 @@ el("audio-start").onclick=async()=>{
     waiting=performance.now();
     game=null;
     text("cue","GET READY");
+    loadAhead(current);
   } finally {
     el("audio-start").disabled=false;
   }
 };
 
+const forecasts=[
+  "Warm, with sunny spells and a light drizzle of confetti.",
+  "High pressure at the news desk. Brighter later.",
+];
+/** A pause between editions, dressed up as the weather. */
+function rest(now){
+  frame=big=null;
+  spectacle.clear();
+  for(const id of ["avatar","props","field"]) el(id).style.transform="";
+  forget(results.filter(r=>r.show===show).map(r=>r.game.script.text));
+  breather={until:now+BREATHER*1000,skip:false};
+  el("breather").hidden=false;
+  text("forecast",forecasts[turn%forecasts.length]);
+  rested(now);
+}
+function rested(now){
+  // An edition that could not be made is passed over.
+  while(editions[turn+1]?.failed) editions.splice(turn+1,1);
+  const coming=editions[turn+1];
+  if(!coming) return paper();
+  const left=Math.ceil((breather.until-now)/1000);
+  el("skip-break").disabled=!coming.queue;
+  text("coming","Next: "+NEWS_FEEDS[coming.feed]);
+  text("break-clock",left>0?String(left):coming.ready?"0":"…");
+  text("break-status",coming.ready?"Ready when you are.":left>0?"Getting the next edition ready…"
+    :coming.queue?"Still loading the voices. Skip the break to start without some of them."
+    :"The newsroom is still writing. Hang on, or finish here.");
+  if(!(coming.queue && (breather.skip || (left<=0 && coming.ready)))) return;
+  breather=null;
+  el("breather").hidden=true;
+  turn++;
+  ({show,queue}=coming);
+  waiting=now;
+}
+el("skip-break").onclick=()=>{ if(breather) breather.skip=true; };
+el("finish-show").onclick=()=>button.click();
+
 function next(now){
-  if(!queue.length) return paper();
-  game=queue.shift();
+  if(!queue.length) return editions[turn+1]?rest(now):paper();
+  const item=queue.shift();
+  ({game}=item);
+  const {number,of,closing}=item;
+  const real=game.key!=="boss" && (show.live || game.from);
   // Show the stage and props while the introduction plays, with the clock frozen.
   frame={game,s:{elapsed:0,progress:0,phase:0},out:{step:0}};
   big={kind:"title",game,at:now,force:14,delay:.3};
@@ -185,10 +281,11 @@ function next(now){
   el("meter").value=0;
   el("timebar").style.transform="scaleX(1)";
   game.introUntil=now+1200;
-  game.script=show.narration[results.length];
-  game.news=show.live?headlineOf({...game,summary:game.summary || game.script.text}):null;
+  game.script=item.script;
+  game.news=real?headlineOf({...game,summary:game.summary || game.script.text}):null;
+  if(game.news && show.replay) game.news.label="NEWS FROM "+dayLabel(show.day).toUpperCase();
   if(game.key!=="boss") film?.start(game);
-  speak(results.length);
+  guideCue(game.script.text);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
   game.tried=new Map();
@@ -197,15 +294,16 @@ function next(now){
   const unit=game.move==="march-on-the-spot"?"steps":MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   text("clock",game.seconds+"s");
   el("meter").setAttribute("aria-label",game.target+" "+unit);
-  text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / "+rounds);
+  text("number",game.key==="boss"?game.topic:closing?"LAST STORY":
+    (editions.length>1?shortName(show.feed).toUpperCase():"ROUND")+" "+number+" / "+of);
   text("game-name",game.title);
   text("goal",game.script.challenge);
-  text("story",show.live && game.key!=="boss"?game.topic:"");
+  text("story",real?game.topic:"");
   panel.dataset.state="";
   el("score").dataset.unit=unit;
   text("score",game.target+" "+unit);
-  text("ticker",[(show.live?"DAILY":"LOCAL"),game.key==="boss"?game.topic:
-    (results.length+1)+"/"+rounds+" • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
+  text("ticker",[show.replay?"REPLAY":show.live?"DAILY":"LOCAL",game.key==="boss"?game.topic:
+    game.title+(real?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
 }
 
 // The lead story's own set and prop, printed as the front-page picture.
@@ -228,30 +326,41 @@ function frontPage({prop,backdrop}){
   c.restore();
 }
 
-function paper(){
+/** The results page. `early` means the player stopped before the end. */
+function paper(early=false){
   const footage=film;
   film=null;
   controls(false);
   strip.hidden=true;
-  const wins=results.slice(0,rounds).filter(x=>x.won);
-  const boss=results.slice(rounds).every(x=>x.won);
+  request?.abort();
+  const stories=results.filter(x=>x.game.key!=="boss"), bosses=results.filter(x=>x.game.key==="boss");
+  const rounds=stories.length, wins=stories.filter(x=>x.won);
+  const boss=bosses.length>0 && bosses.every(x=>x.won), several=new Set(results.map(x=>x.show)).size>1;
+  const first=results[0].show;
   const best=wins[0]?.game ?? results[0].game;
-  text("dateline",show.day+" • "+(show.live?NEWS_FEEDS[show.feed ?? settings().feed]:"Local edition")+" • "+wins.length+"/"+rounds+" wins");
+  text("dateline",[first.day,first.replay?"Replay":"",several?"Long show":first.live?NEWS_FEEDS[first.feed]:"Local edition",
+    early?"Early edition":""].filter(Boolean).join(" • ")+" • "+wins.length+"/"+rounds+" wins");
   text("headline",boss?"Local hero breaks the news machine":wins.length?
     best.title+" steals the show":"Underdog demands a recount");
   frontPage(best);
   text("byline","“"+(wins[0]?best.script.win:best.script.miss).replace(/^(Relax|Stand up)\. /,"")+"” say witnesses. "+
-    (boss?"Both boss gears stopped.":"The boss prints another edition."));
-  el("scores").replaceChildren(...results.slice(0,rounds).map(({game,won,why})=>{
-    const item=document.createElement("li");
+    (!bosses.length?"The boss never got a turn.":boss?"Every boss gear stopped.":"The boss prints another edition."));
+  el("scores").replaceChildren(...stories.flatMap(({game,won,why,show},i)=>{
+    const item=document.createElement("li"), heading=document.createElement("li");
     item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss)+(why?" "+why:"");
-    return item;
+    if(!several || show===stories[i-1]?.show) return [item];
+    heading.className="edition-name";
+    heading.textContent=shortName(show.feed);
+    return [heading,item];
   }));
-  el("transcript").replaceChildren(...results.map(({game},i)=>{
+  el("transcript").replaceChildren(...results.map(({game,show},i)=>{
     const item=document.createElement("li");
     item.textContent=game.script.text+" "+(results[i].won?game.script.win:game.script.miss);
-    if(show.live && game.key!=="boss"){
-      const article=/[.!?]$/.test(game.topic)?"Portal:Current_events":encodeURIComponent(game.topic.replaceAll(" ","_"));
+    if(game.key!=="boss" && (show.live || game.from)){
+      // A news sentence is found on the page for its own day.
+      const [year,month,date]=(game.from ?? show.day).split("-");
+      const page=new Date(game.from ?? show.day).toLocaleDateString("en-GB",{month:"long",timeZone:"UTC"});
+      const article=/[.!?]$/.test(game.topic)?`Portal:Current_events/${year}_${page}_${Number(date)}`:encodeURIComponent(game.topic.replaceAll(" ","_"));
       const link=document.createElement("a");
       link.href="https://en.wikipedia.org/wiki/"+article;
       link.textContent="Wikipedia";
@@ -261,8 +370,10 @@ function paper(){
   }));
   el("edition").hidden=false;
   el("edition").scrollIntoView({block:"start"});
-  const stories=results.slice(0,rounds).map(r=>r.game.news?.text).filter(Boolean);
-  filmReel(footage,{headline:el("headline").textContent,wins:wins.length,rounds,stories,live:Boolean(show.live),boss,prop:best.prop,day:show.day});
+  if(footage) footage.scenes.splice(0,Infinity,...highlights(footage.scenes));
+  filmReel(footage,{headline:el("headline").textContent,wins:wins.length,rounds,
+    stories:stories.map(r=>r.game.news?.text).filter(Boolean),live:stories.some(r=>r.game.news),past:Boolean(first.replay),boss,prop:best.prop,day:first.day});
+  chooseReplay(null);
 }
 
 // The reel plays on the results page as it is recorded, then can be watched and posted.
@@ -350,10 +461,12 @@ export function broadcast(pose,now,landmarks,picture){
   if(playing && payoffLine && now>=payoffLine.at){ guideCue(payoffLine.text); payoffLine=null; }
   camera=picture?.source ?? null;
   if(!playing || !queue || now<waiting) return;
+  if(breather) return rested(now);
   if(!game){
     if(speaking()) return;
     next(now);
-    if(!playing) { queue=null; return; }
+    if(!playing) queue=null;
+    if(!playing || breather) return;
   }
   if(game.introUntil){
     if(now<game.introUntil || speaking()) return;
@@ -392,7 +505,7 @@ export function broadcast(pose,now,landmarks,picture){
     closeup.hide();
     game.won=s.won;
     if(game.key!=="boss") film?.finish({won:s.won,line:payoff,speech:voiceFor(payoff)},now);
-    results.push({game,won:s.won,why});
+    results.push({game,show,won:s.won,why});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");
     text("detail",[payoff,why].filter(Boolean).join(" "));

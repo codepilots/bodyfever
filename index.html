@@ -23,7 +23,10 @@
         <div id="newsbar">
           <button type="button" id="daily" disabled>PLAY DAILY SHOW</button>
           <span id="bulletin" hidden><b>BF NEWS</b> <span id="ticker" aria-live="polite"></span></span>
-          <span id="teaser"><strong id="feed-label">Mixed news</strong> · <span id="rounds-label">Five stories</span>. One boss.</span>
+          <span id="teaser">
+            <span id="teaser-show"><strong id="feed-label">Mixed news</strong> · <span id="length-label">Five games and a boss</span> · <button type="button" id="open-replays" class="link">Past shows</button></span>
+            <span id="teaser-replay" hidden>Replay: <strong id="replay-label"></strong> · <button type="button" id="cancel-replay" class="link">Cancel</button></span>
+          </span>
         </div>
         <button id="open-settings" class="settings-button" type="button">⚙ Settings</button>
       </header>
@@ -70,6 +73,19 @@
               <div class="audio-actions">
                 <button id="audio-start" type="button" hidden>START SHOW</button>
                 <button id="audio-retry" type="button" hidden>RETRY MISSING AUDIO</button>
+              </div>
+            </div>
+          </section>
+          <section id="breather" hidden aria-label="Break">
+            <div class="audio-card">
+              <p class="audio-kicker">AND NOW, THE WEATHER</p>
+              <h2 id="forecast"></h2>
+              <p id="break-clock" aria-hidden="true"></p>
+              <p id="coming"></p>
+              <p id="break-status" role="status"></p>
+              <div class="audio-actions">
+                <button id="skip-break" type="button">SKIP THE BREAK</button>
+                <button id="finish-show" type="button">FINISH HERE</button>
               </div>
             </div>
           </section>
@@ -138,15 +154,13 @@
             <label for="news-feed">News feed</label>
             <select id="news-feed"></select>
             <p class="settings-help">Choose the stories for your next show.</p>
-            <label for="rounds-select">Rounds</label>
-            <select id="rounds-select">
-              <option value="1">1 round</option>
-              <option value="2">2 rounds</option>
-              <option value="3">3 rounds</option>
-              <option value="4">4 rounds</option>
-              <option value="5" selected>5 rounds (full show)</option>
+            <label for="length-select">Show length</label>
+            <select id="length-select">
+              <option value="quick">Quick: 3 games and a boss</option>
+              <option value="standard" selected>Standard: 5 games and a boss</option>
+              <option value="long">Long: 3 editions, about 15 games</option>
             </select>
-            <p class="settings-help">The boss always comes after these.</p>
+            <p class="settings-help" id="length-help"></p>
             <label for="reps-select">Reps per round</label>
             <select id="reps-select">
               <option value="0">Let the show choose (2 or 3)</option>
@@ -242,6 +256,15 @@
         </div>
       </dialog>
 
+      <dialog id="replay-screen" aria-labelledby="replay-heading">
+        <header class="settings-header">
+          <h2 id="replay-heading">Past shows</h2>
+          <button type="button" id="close-replays">Done</button>
+        </header>
+        <p class="settings-intro">Play a show from a previous day again, with the same stories and art.</p>
+        <p id="replay-status" role="status"></p>
+        <ul id="replay-list"></ul>
+      </dialog>
       <dialog id="credits-screen" aria-labelledby="credits-heading">
         <header class="settings-header">
           <h2 id="credits-heading">Credits</h2>
@@ -291,5 +314,6 @@
     </main>
 
     <script type="module" src="src/main.js"></script>
+    <script type="module" src="src/replays.js"></script>
   </body>
 </html>

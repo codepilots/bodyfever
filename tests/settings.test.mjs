@@ -10,11 +10,11 @@ import {selectTopics} from "../api/news-feeds.js";
 import {cachedProgramme} from "../api/daily.js";
 
 test("saved settings are validated and merged without losing other preferences",async()=>{
-  assert.deepEqual(normalizeSettings({feed:"../other",body:"unknown",reps:50,rounds:9,cameraShape:"1:1",zoom:Infinity}),normalizeSettings());
+  assert.deepEqual(normalizeSettings({feed:"../other",body:"unknown",reps:50,length:"epic",cameraShape:"1:1",zoom:Infinity}),normalizeSettings());
   const store=new Map();
   Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)}});
   const {settings,saveSettings}=await import("../src/settings.js?fixture=1");
-  saveSettings({feed:"sport",reps:"4",rounds:"2",body:"male",hair:"short",hairColor:"#123456",skin:"#9a6340",muted:true,camera:"camera-2",cameraShape:"4:3",zoom:2,practiceMode:"seated",practiceMove:"seated-biceps-curls"});
+  saveSettings({feed:"sport",reps:"4",length:"long",body:"male",hair:"short",hairColor:"#123456",skin:"#9a6340",muted:true,camera:"camera-2",cameraShape:"4:3",zoom:2,practiceMode:"seated",practiceMove:"seated-biceps-curls"});
   saveSettings({feed:"culture"});
   const {settings:reload}=await import("../src/settings.js?fixture=2");
   assert.deepEqual(reload(),settings());
@@ -22,7 +22,8 @@ test("saved settings are validated and merged without losing other preferences",
   assert.equal(reload().camera,"camera-2");
   assert.equal(reload().cameraShape,"4:3");
   assert.equal(reload().reps,4);
-  assert.equal(reload().rounds,2);
+  assert.equal(reload().length,"long");
+  assert.equal(normalizeSettings({rounds:2}).length,"quick");
   assert.equal(reload().muted,true);
   assert.equal(reload().practiceMove,"seated-biceps-curls");
   delete globalThis.localStorage;

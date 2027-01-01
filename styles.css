@@ -484,12 +484,12 @@ a {
   color:var(--ink); border-radius:8px; padding:10px 14px;
   font:800 14px system-ui; cursor:pointer;
 }
-#settings-screen,#credits-screen {
+#settings-screen,#credits-screen,#replay-screen {
   width:min(94vw,760px); max-height:92dvh; overflow:auto;
   background:var(--bg); color:var(--ink); border:1px solid var(--line);
   border-radius:16px; padding:24px; font:16px/1.45 system-ui,sans-serif;
 }
-#settings-screen::backdrop,#credits-screen::backdrop { background:#000b; backdrop-filter:blur(5px) }
+#settings-screen::backdrop,#credits-screen::backdrop,#replay-screen::backdrop { background:#000b; backdrop-filter:blur(5px) }
 .settings-header { display:flex; align-items:center; justify-content:space-between; gap:16px }
 .settings-header h2 { margin:0; font-size:32px; letter-spacing:-.035em }
 .settings-header button { background:var(--lime); color:#151221; border:0; padding:12px 22px; border-radius:8px; font:800 16px system-ui; cursor:pointer }
@@ -515,7 +515,13 @@ a {
 #settings-start:disabled { opacity:.6; cursor:wait }
 .settings-card .videos { font-size:14px }
 @media(max-width:600px){
-  #settings-screen,#credits-screen { width:100%; max-width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; padding:16px }
+  #settings-screen,#credits-screen,#replay-screen { width:100%; max-width:100%; height:100dvh; max-height:none; margin:0; border:0; border-radius:0; padding:16px }
   .settings-grid { grid-template-columns:1fr }
   .settings-header { position:sticky; top:0; background:var(--bg); padding:8px 0; z-index:1 }
 }
+
+.link { min-height:32px; padding:0; border:0; background:none; color:var(--cyan); font:inherit; text-decoration:underline; cursor:pointer }
+#replay-list { list-style:none; margin:0; padding:0; display:grid; gap:10px }
+#replay-list li { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--panel) }
+#replay-list span { display:block; margin-top:2px; color:var(--muted); font-size:14px }
+#replay-list button { flex:none; min-height:44px; padding:0 18px; border:0; border-radius:8px; background:var(--lime); color:#151221; font:800 16px system-ui; cursor:pointer }

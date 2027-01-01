@@ -1,5 +1,5 @@
 import {punchUp} from "./writer.js";
-import {newsFeed} from "../src/news-feeds.js";
+import {NEWS_FEEDS,newsFeed} from "../src/news-feeds.js";
 import {selectTopics} from "./news-feeds.js";
 import {directions} from "../src/guidance.js";
 import {clipId} from "./speech.js";
@@ -58,8 +58,9 @@ export const localGames=["launch/squat","freeze/chest-stretch","beat/march-on-th
     "smash/pull-up","inflate/biceps-curls","dodge/knee-bends","stack/wide-squat"];
 
 // Without Gemini the show still runs, with shipped art and no news.
-function local(day,library) {
-  const offset=Math.floor(Date.parse(day)/86400000);
+function local(day,library,feed) {
+  // Each feed starts somewhere else in the list, so a long show is not the same edition three times.
+  const offset=Math.floor(Date.parse(day)/86400000)+5*Object.keys(NEWS_FEEDS).indexOf(feed);
   const defaults=localGames;
   const pick=(type,i)=>{ const all=library.all(type); return all[(offset+i)%all.length]; };
   return Array.from({length:5},(_,i)=>{
@@ -89,10 +90,10 @@ export async function programme(day,key,{library,log,options,past=[],punch=punch
   if(!live && key) {
     // No news at all: play past games, then generic ones for whatever is still missing.
     rows=spare([],5);
-    rows.push(...local(day,library).filter(g=>!rows.some(r=>r.key===g.key || r.move===g.move)).slice(0,5-rows.length));
+    rows.push(...local(day,library,feed).filter(g=>!rows.some(r=>r.key===g.key || r.move===g.move)).slice(0,5-rows.length));
     if(rows.length<5) rows=null;
   }
-  let games=(rows ?? local(day,library)).map((game,i)=>({...game,goal:rules[game.key].goal,seconds:13-i,
+  let games=(rows ?? local(day,library,feed)).map((game,i)=>({...game,goal:rules[game.key].goal,seconds:13-i,
     prop:picture(game.prop),backdrop:picture(game.backdrop)}));
   const press=library.search("backdrop","printing newspaper press",1)[0];
   // Saving each story's wording means a replay can use the same recorded speech.

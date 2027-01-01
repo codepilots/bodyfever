@@ -66,3 +66,10 @@ test("phones share the file; computers save it and open the site",async()=>{
   assert.equal(await post("x",file,"hi",{...options,nav,touch:true}),"");
   assert.equal(log.length,3);
 });
+
+test("a replay's caption keeps the credit but is not called today's news",()=>{
+  const words=caption({...facts,past:true},"instagram");
+  assert.match(words,/In the news that day/);
+  assert.match(words,/Wikipedia contributors, CC BY-SA 4\.0/);
+  assert.doesNotMatch(words,/today/);
+});

@@ -1,8 +1,7 @@
 import { settings, saveSettings } from "./settings.js";
 // Unlock audio from the show button. Decode ahead so exercise cues start promptly.
-let context, source, utterance, current, clips=[], session, deadline=0;
+let context, source, utterance, current, session, deadline=0;
 let muted=settings().muted;
-let feed="mixed", reps=0;
 let cues=new Map(), playlist=[];
 const sound=document.getElementById("sound");
 const replay=document.getElementById("repeat");
@@ -24,7 +23,6 @@ export function silence(){
   session?.abort();
   stop();
   current=null;
-  clips=[];
   cues.clear();
   playlist=[];
   replay.disabled=true;
@@ -50,10 +48,9 @@ export async function resumeAudio(){
   }
 }
 
-export async function preload(onProgress){
+export async function preload(onProgress,batch=playlist){
   session?.abort();
   const controller=session=new AbortController();
-  const batch=playlist.slice();
   const total=batch.length;
   let completed=batch.filter(clip=>clip.buffer).length;
   let missing=0;
@@ -73,7 +70,7 @@ export async function preload(onProgress){
         controller.signal.addEventListener("abort",abort,{once:true});
         const timeout=setTimeout(abort,45000);
         try {
-          const response=await fetch("/api/speech?"+new URLSearchParams({id:clip.id,feed,reps}),{signal:fetchController.signal});
+          const response=await fetch("/api/speech?"+new URLSearchParams({...clip.query,id:clip.id}),{signal:fetchController.signal});
           if(!response.ok) throw Error("Speech unavailable");
           clip.buffer=await context.decodeAudioData(await response.arrayBuffer());
         } finally {
@@ -103,21 +100,14 @@ export function endGuide(){
   replay.disabled=true;
 }
 
-export function prepare(lines,steps=[],selectedFeed="mixed",selectedReps=0){
-  feed=selectedFeed;
-  reps=selectedReps;
-  cues=new Map(steps.map(clip=>[clip.text,{...clip}]));
-  clips=lines.map(line=>({...line}));
-  // Decode each unique clip once, including framing and both possible outcomes.
-  const byId=new Map();
-  function share(clip){
-    const key=clip.id ?? clip.text;
-    if(!byId.has(key)) byId.set(key,clip);
-    return byId.get(key);
+/** Add one edition's lines. `query` is the show they belong to. Lines already loaded are shared. */
+export function prepare(clips,query={}){
+  const batch=new Set();
+  for(const clip of clips){
+    if(!cues.has(clip.text)) cues.set(clip.text,{id:clip.id,text:clip.text,query});
+    batch.add(cues.get(clip.text));
   }
-  clips=clips.map(share);
-  for(const [text,clip] of cues) cues.set(text,share(clip));
-  playlist=[...byId.values()];
+  return playlist=[...batch];
 }
 
 function play(){
@@ -139,10 +129,9 @@ function play(){
   }
 }
 
-export function speak(index){
-  current=clips[index];
-  replay.disabled=!current;
-  play();
+/** Free the memory of lines that will not be heard again. */
+export function forget(texts){
+  for(const text of texts) cues.delete(text);
 }
 
 export function speaking(){

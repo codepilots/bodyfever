@@ -5,13 +5,6 @@ export function repsChoice(value){
   const reps=Number(value);
   return [2,3,4,5].includes(reps)?reps:0;
 }
-const ROUNDS=5; // games in every daily programme, before the boss
-export function roundsChoice(value){
-  const rounds=Number(value);
-  return Number.isInteger(rounds) && rounds>=1 && rounds<=ROUNDS?rounds:ROUNDS;
-}
-/** Shorten a running order, or its narration, without losing the boss at the end. */
-export const shorten=(list,rounds)=>[...list.slice(0,roundsChoice(rounds)),...list.slice(ROUNDS)];
 // Extra reps get extra time, up to the 15 seconds a microgame may last.
 const withReps=(game,reps)=>reps
   ?{...game,target:reps,seconds:Math.min(15,game.seconds+3*Math.max(0,reps-game.target))}:game;

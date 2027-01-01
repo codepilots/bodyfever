@@ -1,5 +1,6 @@
 import { settings, saveSettings } from "./settings.js";
 import { NEWS_FEEDS } from "./news-feeds.js";
+import { LENGTHS } from "./programme.js";
 import { movementCue, tipText } from "./guidance.js";
 import { broadcast, currentRound, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
@@ -64,19 +65,19 @@ const settingsDialog=$("settings-screen");
 const feedSelect=$("news-feed");
 feedSelect.replaceChildren(...Object.entries(NEWS_FEEDS).map(([id,label])=>new Option(label,id)));
 feedSelect.value=saved.feed;
-function updateFeed(){
-  const feed=saveSettings({feed:feedSelect.value}).feed;
-  $("feed-label").textContent=NEWS_FEEDS[feed];
+const lengthSelect=$("length-select");
+lengthSelect.value=saved.length;
+function updateShow(){
+  const {feed,length}=saveSettings({feed:feedSelect.value,length:lengthSelect.value}), long=length==="long";
+  $("feed-label").textContent=long?"Long show":NEWS_FEEDS[feed];
+  $("length-label").textContent=LENGTHS[length].about;
+  $("length-help").textContent=long?"Plays the science, sport and culture feeds, with a short break between them. You can finish early."
+    :"The boss always comes last.";
+  feedSelect.disabled=long;
 }
-feedSelect.addEventListener("change",updateFeed);
-updateFeed();
-function updateRounds(){
-  const {rounds}=saveSettings({rounds:$("rounds-select").value});
-  $("rounds-label").textContent=["One story","Two stories","Three stories","Four stories","Five stories"][rounds-1];
-}
-$("rounds-select").value=saved.rounds;
-$("rounds-select").addEventListener("change",updateRounds);
-updateRounds();
+feedSelect.addEventListener("change",updateShow);
+lengthSelect.addEventListener("change",updateShow);
+updateShow();
 $("reps-select").value=saved.reps;
 $("reps-select").addEventListener("change",()=>saveSettings({reps:$("reps-select").value}));
 $("open-settings").onclick=()=>settingsDialog.showModal();

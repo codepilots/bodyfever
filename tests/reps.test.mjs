@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {currentShow,narrate,programme} from "../api/daily.js";
-import {lineup,shorten} from "../src/broadcast-script.js";
+import {lineup} from "../src/broadcast-script.js";
 import {createRound,cycleTime} from "../src/round.js";
 import rules from "../data/mechanics.json" with {type:"json"};
 
@@ -44,17 +44,4 @@ test("different reps share one programme",async t=>{
   assert.equal(usual.games,five.games);
   assert.equal(five.reps,5);
   assert.notEqual(usual.narration[0].id,five.narration[0].id);
-});
-
-test("a shorter show keeps the first games and both boss stages",async()=>{
-  const show=await narrate(await programme("2027-01-01"));
-  const games=lineup(show);
-  for(let rounds=1;rounds<=5;rounds++){
-    const queue=shorten(games,rounds), lines=shorten(show.narration,rounds);
-    assert.equal(queue.length,rounds+2);
-    assert.deepEqual(queue.map(g=>games.indexOf(g)),lines.map(l=>show.narration.indexOf(l)));
-    assert.deepEqual(queue.slice(0,rounds),games.slice(0,rounds));
-    assert.deepEqual(queue.slice(rounds),games.slice(5));
-  }
-  assert.deepEqual(shorten(games,"nope"),games);
 });
