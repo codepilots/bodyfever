@@ -1,6 +1,6 @@
 import {directions} from "../src/guidance.js";
 import {clipId} from "./speech.js";
-import {instruction,lineup} from "../src/broadcast-script.js";
+import {bulletin,lineup} from "../src/broadcast-script.js";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import recipes from "../data/minigames.json" with {type:"json"};
 import themes from "../data/news-themes.json" with {type:"json"};
@@ -145,17 +145,21 @@ export async function narrate(show) {
       }
     } catch { /* Keep the attributed trending title. */ }
   }
-  const narration=lineup(show).map(game=>{
-    let text=instruction(game);
+  const games=lineup(show);
+  const narration=games.map(game=>{
+    let summary="";
     if(game.key!=="boss" && show.live){
-      const story=titles.includes(game.topic)
-        ? "Trending on Wikipedia. "+(descriptions.get(game.topic)??game.topic+".")
+      const title=game.topic.replace(/ \([^()]+\)$/,"");
+      const description=descriptions.get(game.topic)?.replace(game.topic,title);
+      summary=titles.includes(game.topic)
+        ? "Trending on Wikipedia. "+(description??title+".")
         : "In the news. "+game.topic;
-      text+=" "+story;
     }
-    return {text,id:clipId(text)};
+    const script=bulletin(game,summary);
+    return {...script,id:clipId(script.text)};
   });
-  const cues=[...new Set(lineup(show).flatMap(directions))].map(text=>({text,id:clipId(text)}));
+  const lines=games.flatMap((game,i)=>[...directions(game),narration[i].win,narration[i].miss]);
+  const cues=[...new Set(lines)].map(text=>({text,id:clipId(text)}));
   return {...show,narration,cues};
 }
 

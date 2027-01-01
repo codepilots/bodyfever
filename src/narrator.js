@@ -1,7 +1,7 @@
 // Unlock audio from the show button. Decode ahead so exercise cues start promptly.
 let context, source, utterance, current, clips=[], session, deadline=0;
 let muted=false;
-let cues=new Map();
+let cues=new Map(), playlist=[];
 const sound=document.getElementById("sound");
 const replay=document.getElementById("repeat");
 
@@ -23,6 +23,7 @@ export function silence(){
   current=null;
   clips=[];
   cues.clear();
+  playlist=[];
   replay.disabled=true;
 }
 
@@ -42,8 +43,8 @@ async function prefetch(){
   if(!context || muted) return;
   let next=0;
   async function worker(){
-    while(next<clips.length && !controller.signal.aborted){
-      const clip=clips[next++];
+    while(next<playlist.length && !controller.signal.aborted){
+      const clip=playlist[next++];
       await load(clip,controller.signal);
     }
   }
@@ -57,7 +58,7 @@ async function load(clip,signal){
     const response=await fetch("/api/speech?id="+encodeURIComponent(clip.id),{signal});
     if(response.ok) clip.buffer=await context.decodeAudioData(await response.arrayBuffer());
   } catch { /* A browser voice can cover a late or missing clip. */ }
-  finally {clip.finished=true; clip.loading=false;}
+  finally {clip.finished=!signal?.aborted; clip.loading=false;}
 }
 
 export function warmCue(text){
@@ -78,9 +79,11 @@ export function endGuide(){
   replay.disabled=true;
 }
 
-export function prepare(lines,steps=[]){
+export function prepare(lines,steps=[],roundCues=[]){
   cues=new Map(steps.map(clip=>[clip.text,{...clip}]));
   clips=lines.map(line=>({...line}));
+  // Load in play order so later stories never jump ahead of the opening steps.
+  playlist=clips.flatMap((clip,i)=>[clip,...(roundCues[i] ?? []).map(text=>cues.get(text)).filter(Boolean)]);
   prefetch();
 }
 

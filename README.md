@@ -66,7 +66,7 @@ The proposal catalogue is separate from the playable subset. Pass the JSON files
 
 ## Spoken show
 
-Play Daily Show enters fullscreen where supported. Use **Repeat** to hear the current round again, **Sound off** to mute, or **Exit show** to return to practice. The avatar interacts with props using projected joints. Camera landmarks provide the same attachment points while the avatar loads.
+Play Daily Show enters fullscreen where supported. Use **Repeat** to hear the current round again, **Sound off** to mute, or **Exit show** to return to practice. The show introduces the news topic, challenge, exercise name and target before starting the timer. During play, spoken directions follow confirmed movement steps and repeat if progress stalls. The result closes the story. The avatar interacts with props using projected joints. Camera landmarks provide the same attachment points while the avatar loads.
 
 The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues and news. Current Events summaries and short article introductions or descriptions come from Wikipedia contributors, CC BY-SA 4.0. Pageview topics are identified as trending. The results include transcripts and source links. Local fallback editions contain movement cues only.
 

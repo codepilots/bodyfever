@@ -71,3 +71,27 @@ body:has(.on-air) { overflow:hidden }
 #edition a { color:#44307a }
 #edition summary { cursor:pointer; font-weight:bold; margin-top:1rem }
 #transcript { line-height:1.55; padding-left:22px }
+
+/* Keep the movement and exercise visible at webcam distance. */
+#prompt { flex-direction:column-reverse; gap:.35cqh; padding:0 1cqw }
+#prompt #detail:not(:empty) {
+  border:0; padding:0; max-width:100%; text-align:center;
+  font-size:min(5.5cqw,4cqh); line-height:1.05;
+}
+#cue { font-size:min(11cqw,10.5cqh); white-space:nowrap }
+@container (aspect-ratio < 1) {
+  #prompt #detail:not(:empty) { font-size:min(7cqw,4cqh) }
+  #cue { font-size:min(12cqw,9cqh) }
+}
+
+#cue.long { font-size:min(9cqw,9cqh) }
+@container (aspect-ratio < 1.45) {
+  #prompt #detail:not(:empty) { font-size:min(6.6cqw,3.6cqh) }
+  #game-name { font-size:min(4cqmin,3.5cqh) }
+}
+@container (aspect-ratio < .8) {
+  #strap { padding-bottom:.65cqh }
+  #number { font-size:3.2cqw }
+  #clock { font-size:5cqw }
+  #prompt #detail:not(:empty) { font-size:5.9cqw }
+}

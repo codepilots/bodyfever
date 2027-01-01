@@ -52,3 +52,19 @@ test("concurrent TTS calls share generation and persist the WAV, never an error"
   await assert.rejects(audioFor("Another line","fixture",dir));
   assert.equal(calls,2);
 });
+
+test("each round weaves the source into the exercise and has approved speech for each outcome",async t=>{
+  const show=await programme("2027-01-01");
+  show.live=true;
+  show.games[0]={...show.games[0],topic:"Steps (pop group)",key:"beat",move:"march-on-the-spot"};
+  t.mock.method(globalThis,"fetch",async()=>Response.json({query:{pages:[
+    {title:show.games[0].topic,description:"British dance-pop group"}
+  ]}}));
+  const {narration,cues}=await narrate(show);
+  assert.match(narration[0].text,/Steps, British dance-pop group.*join the band.*march on the spot/i);
+  for(const line of narration){
+    assert.ok(line.text.includes(line.challenge));
+    assert.equal(line.id,clipId(line.text));
+    for(const word of [line.win,line.miss]) assert.ok(cues.some(c=>c.id===clipId(word)));
+  }
+});

@@ -1,4 +1,4 @@
-import {lineup,instruction} from "./broadcast-script.js";
+import {bulletin,exerciseName,lineup,instruction} from "./broadcast-script.js";
 import {createGuide,stepDirections} from "./guidance.js";
 import {warmCue,guideCue,endGuide,unlock,prepare,speak,speaking,silence,warmingUp} from "./narrator.js";
 import {playfield} from "./playfield.js";
@@ -8,7 +8,12 @@ import {createRound} from "./round.js";
 
 const el=id=>document.getElementById(id);
 const stage=el("stage"), button=el("daily"), strip=el("bulletin"), panel=el("broadcast");
-const text=(id,value)=>{if(el(id).textContent!==value) el(id).textContent=value;};
+function text(id,value){
+  const node=el(id);
+  if(node.textContent===value) return;
+  node.textContent=value;
+  if(id==="cue") node.classList.toggle("long",value.length>11);
+}
 const draw=playfield(el("field"),el("props"));
 let frame;
 export function renderShow(anchors,now){
@@ -64,7 +69,11 @@ button.onclick=async()=>{
     if(current!==request || current.signal.aborted) return;
     results.length=0;
     queue=lineup(show);
-    prepare(show.narration ?? queue.map(game=>({text:instruction(game)})),show.cues);
+    show.narration=queue.map((round,i)=>{
+      const line=show.narration?.[i];
+      return line?.challenge ? line : bulletin(round,show.live && i<5?round.topic:"");
+    });
+    prepare(show.narration,show.cues,queue.map(stepDirections));
     text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day+" • Good evening. The news has escaped. Catch it!");
     text("cue","GET READY");
     text("detail","Five rounds + boss");
@@ -77,22 +86,33 @@ button.onclick=async()=>{
   }
 };
 
-function next(){
+function next(now){
   if(!queue.length) return paper();
   game=queue.shift();
+  // Show the stage and props while the introduction plays, with the clock frozen.
+  frame={game,s:{elapsed:0,progress:0,phase:0},out:{step:0}};
+  text("cue","GET READY");
+  text("detail",exerciseName(game));
+  el("meter").value=0;
+  el("timebar").style.transform="scaleX(1)";
+  game.introUntil=now+1200;
+  game.script=show.narration[results.length];
+  if(game.script.icon) game.actor={...game.actor,icon:game.script.icon};
+  speak(results.length);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
   game.guide=createGuide(game);
   el("scene").hidden=false;
-  const unit=MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
+  const unit=game.move==="march-on-the-spot"?"steps":MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   text("clock",game.seconds+"s");
   el("meter").setAttribute("aria-label",game.target+" "+unit);
   text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / 5");
   text("game-name",game.title);
-  text("goal",game.goal);
+  text("goal",game.script.challenge);
   text("story",show.live && game.key!=="boss"?game.topic:"");
   panel.dataset.state="";
   el("score").dataset.unit=unit;
+  text("score",game.target+" "+unit);
   text("ticker",[(show.live?"DAILY":"LOCAL"),game.key==="boss"?game.topic:
     (results.length+1)+"/5 • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
 }
@@ -110,12 +130,12 @@ function paper(){
     (boss?"Both boss gears stopped.":"The boss prints another edition."));
   el("scores").replaceChildren(...results.slice(0,5).map(({game,won})=>{
     const item=document.createElement("li");
-    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.success:game.failure);
+    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss);
     return item;
   }));
   el("transcript").replaceChildren(...results.map(({game},i)=>{
     const item=document.createElement("li");
-    item.textContent=show.narration?.[i]?.text ?? instruction(game);
+    item.textContent=game.script.text+" "+instruction(game)+" "+(results[i].won?game.script.win:game.script.miss);
     if(show.live && game.key!=="boss"){
       const article=/[.!?]$/.test(game.topic)?"Portal:Current_events":encodeURIComponent(game.topic.replaceAll(" ","_"));
       const link=document.createElement("a");
@@ -136,7 +156,7 @@ function animate(s,out){
   el("meter").value=s.progress;
   el("timebar").style.transform="scaleX("+s.left/game.seconds+")";
   panel.dataset.state=!s.ready?"paused":s.left<=3?"urgent":"";
-  text("detail",s.ready?game.move.replaceAll("-"," "):"Clock paused");
+  text("detail",exerciseName(game));
 }
 
 export function broadcast(pose,now){
@@ -145,51 +165,31 @@ export function broadcast(pose,now){
   if(!game){
     if(speaking()) return;
     if(!results.length && now<waiting+3000 && warmingUp()) return;
-    next();
+    next(now);
     if(!playing) { queue=null; return; }
+  }
+  if(game.introUntil){
+    if(now<game.introUntil || speaking()) return;
+    game.introUntil=0;
+    warmCue(game.script.win);
+    endGuide();
   }
   const out=detector.update(pose,now);
   const s=advance(out,now);
   const help=game.guide(out,s,Boolean(pose),now);
-  if(help.warm) warmCue(help.warm);
-  if(help.say){
-    guideCue(help.say);
-    if(!game.stepsLoaded && s.ready){
-      stepDirections(game).forEach(warmCue);
-      game.stepsLoaded=true;
-    }
-    game.guided=true;
-  }
-  if(!game.announced && !game.guided && s.ready && !s.done){
-    game.announced=true;
-    speak(results.length);
-  }
+  if(help.say) guideCue(help.say);
   animate(s,out);
-  text("clock",Math.ceil(s.left)+"s");
-  const move=MOVES[game.move];
-  let cue=move.say[out.step].replace("{side}",out.side?"RIGHT":"LEFT");
-  const short={
-    "BEND A LITTLE":"DIP", "UP ON TIPTOES":"TIPTOES", "ARMS OUT WIDE":"ARMS WIDE",
-    "HANDS TOGETHER IN FRONT":"HUG BALL", "ARMS UP HIGH":"REACH UP",
-    "ARMS UP WIDE":"REACH WIDE","FEET WIDE, SQUAT":"SQUAT"
-  };
-  cue=short[cue] ?? cue.replace(/^(LEFT|RIGHT) (KNEE|HEEL|ARM) (UP|FORWARD|DOWN)$/,(_,side,part,action)=>side+" "+(action==="DOWN"?"DOWN":part));
-  if(game.key==="dodge") cue=s.phase<0.32 || s.phase>0.77?"STAND UP":"DUCK!";
-  if(game.key==="beat") cue=(s.green?"🟢 ":"🟠 ")+cue;
-  if(out.holding) cue="HOLD IT!";
-  if(!s.ready) cue=out.calibrating?"STAND STILL":pose?"STEP BACK":"STEP IN";
-  if(game.guided && s.ready){
-    text("detail","Step by step");
-    if(game.key==="beat" && !s.green && out.step===move.say.length-1) cue="WAIT FOR GREEN";
-  }
-  text("cue",cue);
+  text("clock",s.ready?Math.ceil(s.left)+"s":"Paused");
+  if(help.cue) text("cue",help.cue.toUpperCase());
   if(s.done){
-    if(game.guided) endGuide();
+    endGuide();
+    const payoff=s.won?game.script.win:game.script.miss;
+    guideCue(payoff);
     results.push({game,won:s.won});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");
-    text("detail",s.won?game.success:game.failure);
-    text("ticker",game.title+" • "+(s.won?game.success:game.failure));
+    text("detail",payoff);
+    text("ticker",game.title+" • "+payoff);
     waiting=now+1800;
     game=null;
   }
