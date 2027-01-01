@@ -41,6 +41,8 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
   const w = (name, side) => get(world, name, side);
   const midOf = (name) => mid(p(name, 0), p(name, 1));
   const torso = () => Math.max(dist(midOf("shoulder"), midOf("hip")), 1e-3);
+  const worldDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
+  const worldWidth = () => Math.max(worldDistance(w("shoulder", 0), w("shoulder", 1)), 1e-3);
 
   const reach = () => Math.max(1.4 * dist(p("shoulder", 0), p("shoulder", 1)), 1e-3);
 
@@ -55,6 +57,9 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
     // Joint angles in degrees (180 = straight).
     knee: (s) => angle3(w("hip", s), w("knee", s), w("ankle", s)),
     elbow: (s) => angle3(w("shoulder", s), w("elbow", s), w("wrist", s)),
+    // Arm extension relative to the shoulders, using depth for a punch towards camera.
+    wristReach: (s) => worldDistance(w("wrist", s), w("shoulder", s)) / worldWidth(),
+    wristForward: (s) => ((w("shoulder", s).z ?? 0) - (w("wrist", s).z ?? 0)) / worldWidth(),
     hipBend: (s) => angle3(w("shoulder", s), w("hip", s), w("knee", s)),
     // Upper arm away from the body: 0 = hanging, 180 = overhead.
     armRaise: (s) => angleDeg(p("hip", s), p("shoulder", s), p("elbow", s)),
@@ -111,6 +116,7 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
     neck: () => (midOf("shoulder").y - midOf("ear").y) / Math.max(dist(p("shoulder", 0), p("shoulder", 1)), 1e-3),
     // Height of a above b, in torso lengths (positive = a is higher).
     above: (a, b) => (b.y - a.y) / torso(),
+    distance: (a, b) => dist(a, b) / reach(),
   };
   return pose;
 }

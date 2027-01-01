@@ -91,18 +91,25 @@ async function topics(day,feed,key,log,paper) {
 
 export const localGames=["launch/squat","freeze/chest-stretch","beat/march-on-the-spot","reel/biceps-curls",
     "race/knee-lifts","balance/posture","press/mini-squats","charge/shoulder-rolls",
-    "smash/pull-up","inflate/biceps-curls","dodge/knee-bends","stack/wide-squat"];
+    "smash/pull-up","inflate/biceps-curls","dodge/knee-bends","stack/wide-squat",
+    "singalong/head-shoulders-knees-toes","punch/punch"];
 
 // Without Gemini the show still runs, with shipped art and no news.
 function local(day,library,feed) {
   // Each feed starts somewhere else in the list, so a long show is not the same edition three times.
   const offset=Math.floor(Date.parse(day)/86400000)+5*Object.keys(NEWS_FEEDS).indexOf(feed);
-  const defaults=localGames;
+  const punchProps=library.all("prop").filter(item=>!item.replaced && ["sponge","corkboard","orange basketball","traffic cone"].includes(item.name));
+  const defaults=punchProps.length?localGames:localGames.filter(rule=>rule!=="punch/punch");
   const pick=(type,i)=>{ const good=library.all(type).filter(item=>item.by), all=good.length>=5?good:library.all(type); return all[(offset+i)%all.length]; };
-  return Array.from({length:5},(_,i)=>{
-    const [key,move]=defaults[(offset+i)%defaults.length].split("/"), prop=pick("prop",i);
+  const games=Array.from({length:5},(_,i)=>{
+    const [key,move]=defaults[(offset+i)%defaults.length].split("/");
+    return {key,move,prop:pick("prop",i),backdrop:pick("backdrop",i)};
+  });
+  const otherProps=new Set(games.filter(g=>g.key!=="punch").map(g=>g.prop.id));
+  return games.map(({key,move,prop,backdrop})=>{
+    if(key==="punch") prop=punchProps.find(item=>!otherProps.has(item.id))??punchProps[0];
     return {key,move,speed:2,target:2,topic:prop.name,title:rules[key].label+" the "+prop.name.split(" ").at(-1),
-      prop,backdrop:pick("backdrop",i)};
+      prop,backdrop};
   });
 }
 

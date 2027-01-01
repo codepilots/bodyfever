@@ -28,26 +28,26 @@ async function turn(){
 }
 // Past the daily limit there is no point in asking again for a while.
 let resting=0;
-async function request(text,key,direction=style,again=true){
+async function request(text,key,direction=style,again=true,speechModel=model){
   if(Date.now()<resting) throw Error("Speech limit reached");
   await turn();
   if(Date.now()<resting) throw Error("Speech limit reached");
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
     method:"POST",signal:AbortSignal.timeout(40000),
     headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
-    body:JSON.stringify({model,store:false,
+    body:JSON.stringify({model:speechModel,store:false,
       input:[{type:"user_input",content:[{type:"text",text,annotations:[{type:"speech_metadata",style:direction}]}]}],
       response_format:{type:"audio"},generation_config:{speech_config:[{voice}]}})
   });
   const wait=Number(response.headers.get("retry-after"));
   if(response.status===429 && again && wait>0 && wait<=60){
     await new Promise(r=>setTimeout(r,wait*1000+Math.random()*3000));
-    return request(text,key,direction,false);
+    return request(text,key,direction,false,speechModel);
   }
   if(response.status===429) resting=Date.now()+(wait>60?Math.min(wait,3600):again?3600:60)*1000;
   if(!response.ok) throw Error("Speech unavailable ("+response.status+")");
   const {steps,usage}=await response.json();
-  count(model,usage,"voice");
+  count(speechModel,usage,"voice");
   const part=steps.filter(s=>s.type==="model_output").flatMap(s=>s.content).find(p=>p.type==="audio");
   const wav=Buffer.from(part.data,"base64");
   if(wav.length<44 || wav.length>12000000 || wav.toString("ascii",0,4)!=="RIFF" ||
@@ -64,15 +64,15 @@ const sentence=text=>{
 };
 
 /** Several lines in one request, cut at the long pauses. A clip that says the wrong thing is null. */
-export async function recordBatch(lines,key){
-  if(lines.length===1) return [await request(lines[0],key)];
-  const wav=await request(lines.map(sentence).join("\n\n<long pause>\n\n"),key,batchStyle);
+export async function recordBatch(lines,key,speechModel=model){
+  if(lines.length===1) return [await request(lines[0],key,style,true,speechModel)];
+  const wav=await request(lines.map(sentence).join("\n\n<long pause>\n\n"),key,batchStyle,true,speechModel);
   let clips;
   try { clips=cutSpeech(wav,lines); }
   catch {
     // Too muddled to cut. Try each half.
     const half=Math.ceil(lines.length/2);
-    return (await Promise.all([lines.slice(0,half),lines.slice(half)].map(part=>recordBatch(part,key)))).flat();
+    return (await Promise.all([lines.slice(0,half),lines.slice(half)].map(part=>recordBatch(part,key,speechModel)))).flat();
   }
   const right=await heard(clips,lines,key);
   return clips.map((clip,i)=>right[i]?clip:null);

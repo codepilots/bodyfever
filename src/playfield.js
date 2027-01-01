@@ -9,7 +9,7 @@ const skies=[
   ["#ea5166","#ffd066","#af3e76"],["#241951","#775def","#4430a2"]
 ];
 const palette={launch:3,press:2,inflate:1,dodge:0,smash:2,reel:1,freeze:3,balance:0,
-  beat:3,race:1,charge:0,stack:2,carry:1,twist:3,step:2,wave:1,kick:2,flamingo:1,eavesdrop:3,shove:0,boss:3};
+  beat:3,race:1,charge:0,stack:2,carry:1,twist:3,step:2,wave:1,kick:2,flamingo:1,eavesdrop:3,shove:0,singalong:3,punch:2,boss:3};
 
 export function playfield(canvas,props){
   let c;
@@ -393,6 +393,26 @@ export function playfield(canvas,props){
         poly(milk,x-r*.6,y+r*.6,x-r*1.1,y+r*1.25,x-r*.1,y+r*.9);
         dot(x,y,r,milk,5);
         prop(star,x,y,r*1.3);
+        break;
+      }
+      case "singalong": {
+        // The story hops down the song: head, shoulders, knees, toes.
+        const x=middle+side*.75, knees=(hip.y+floor)/2;
+        const stops=[head.y,(shoulders[0].y+shoulders[1].y)/2,knees,floor-big*.3];
+        const at=Math.min(3,out.step);
+        stops.forEach((y,i)=>dot(x+big*.65,y,9,i<at?mint:i===at?gold:"#fff8db55",3));
+        prop(star,x,stops[at]-Math.abs(Math.sin(t*5))*8,big*.7,Math.sin(t*5)*.12);
+        break;
+      }
+      case "punch": {
+        // A punch bag of a story, swinging further with every hit.
+        const dir=count%2?1:-1, y=(shoulders[0].y+shoulders[1].y)/2+24;
+        const angle=dir*kick*.9+Math.sin(t*3)*.05, x=middle+side*.75;
+        local(x,-10,-angle,()=>{
+          line({x:0,y:0},{x:0,y:y-big*.5},ink,6);
+          prop(star,0,y+10,big*1.05);
+        });
+        if(kick>.4) type("POW!",x-big,y-big*.7,30,gold);
         break;
       }
       case "shove": {

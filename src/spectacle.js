@@ -13,7 +13,8 @@ export const SHOWS={
   race:["ZOOM!","stampede","snail"], charge:["ZAP!","disco","fizzle"], stack:["THUD!","tower","bury"],
   carry:["HUP!","tower","bury"], twist:["SQUEEZE!","grow","melt"], step:["UP!","orbit","fizzle"],
   wave:["SPLASH!","stampede","melt"], kick:["BOOT!","orbit","splat"], flamingo:["WOBBLE!","disco","melt"],
-  eavesdrop:["OOH!","page","deflate"], shove:["SHOVE!","stampede","splat"], boss:["CLANG!","grow","page"]
+  eavesdrop:["OOH!","page","deflate"], shove:["SHOVE!","stampede","splat"],
+  singalong:["TOE-TALLY!","disco","snail"], punch:["POW!","orbit","fizzle"], boss:["CLANG!","grow","page"]
 };
 export const plan=({key,big})=>{
   const [shout,win,miss]=SHOWS[key] ?? ["BAM!","disco","splat"];

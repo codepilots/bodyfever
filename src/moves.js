@@ -226,6 +226,33 @@ export const MOVES = {
   }),
   "knee-bends": kneeBend("Bend those knees!", 135, 162, {}, "Bend your knees more"),
 
+  // Party moves: our own, not from the exercise pages.
+  // Hands are judged by the wrists, against the player's own joints.
+  "head-shoulders-knees-toes": reps(
+    "Head, shoulders, knees and toes!",
+    [
+      checks(keep((m) => both((s) => m.rise(m.p("wrist", s), m.p("shoulder", s)) > 0.2 && m.distance(m.p("wrist", s), m.p("nose")) < 0.55), "Hands on head")),
+      checks(keep((m) => both((s) => m.distance(m.p("wrist", s), m.p("shoulder", s)) < 0.35 && m.elbow(s) < 100), "Touch shoulders")),
+      checks(keep((m) => both((s) => m.distance(m.p("wrist", s), m.p("knee", s)) < 0.4), "Hands on knees")),
+      checks(keep((m) => both((s) => m.rise(m.p("wrist", s), m.p("knee", s)) < -0.35 && m.distance(m.p("wrist", s), m.p("toe", s)) < 0.55), "Reach for toes")),
+    ],
+    // A whole verse takes longer than one rep of anything else.
+    { target: 2, seconds: 15, rough: true },
+  ),
+  // The elbow angle uses depth, so a punch straight at the camera counts.
+  "punch": reps(
+    "Punch!",
+    [
+      checks(keep((m, d, s) => m.elbow(s) < 80 && m.wristReach(s) < 0.85 && Math.abs(m.rise(m.p("wrist", s), m.p("shoulder", s))) < 0.5, "Fist up")),
+      checks(
+        keep((m,d,s) => m.elbow(s) > 140, "Straighten your arm"),
+        keep((m,d,s) => m.wristReach(s) > 0.95 && m.wristForward(s) > 0.35 && Math.abs(m.rise(m.p("wrist", s), m.p("shoulder", s))) < 0.5, "Punch forward"),
+      ),
+    ],
+    { sides: true, alternate: true, other: "Other arm", target: 6, rough: true,
+      motion: {measure:(m,s)=>m.wristReach(s), travel:0.3, speed:1.1, tip:"Punch a little quicker"} },
+  ),
+
   // Stretches
   "buttock-stretch": hold("Hug a knee to your chest!", (m) => either((s) => m.hipBend(s) < 80), { rough: true }),
   "hamstring-stretch": hold("Straight legs, fold forward!", (m) => mean(m.hipBend) < 135 && mean(m.knee) > 150, {
@@ -297,6 +324,8 @@ export const MOVES = {
 // A hold with a `first` position asks for that until the player is in it.
 // {side} becomes LEFT or RIGHT (the player's own left and right).
 const SAY = {
+  "head-shoulders-knees-toes": ["HANDS ON HEAD", "TOUCH SHOULDERS", "HANDS ON KNEES", "REACH FOR TOES"],
+  "punch": ["{side} FIST UP", "PUNCH {side}"],
   "sit-to-stand": ["SIT DOWN", "STAND UP"],
   "mini-squats": ["DIP", "STAND UP"],
   "calf-raises": ["TIPTOES", "HEELS DOWN"],

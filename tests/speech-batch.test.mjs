@@ -4,7 +4,7 @@ import {mkdtemp,readdir,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
-import {alike,audioFor,batches,cutSpeech,prepareSpeech} from "../api/speech.js";
+import {alike,audioFor,batches,cutSpeech,prepareSpeech,recordBatch} from "../api/speech.js";
 import {fixedLines} from "../scripts/fixed-lines.mjs";
 
 // Tone for speech and zeros for silence, in milliseconds: [300,-1500,300] is two lines.
@@ -71,4 +71,15 @@ test("a show's new lines take one request per batch, and a wrong clip is recorde
 test("batches stay small, and keep long and short lines apart",()=>{
   const groups=batches([...Array.from({length:20},(_,i)=>"Short line "+i),"x".repeat(300),"y".repeat(300),"z".repeat(300)]);
   assert.deepEqual(groups.map(g=>g.length),[8,8,4,2,1]);
+});
+
+test("the fixed recording tool can use an alternate Gemini model with the established voice",async t=>{
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.model,"gemini-3.8-flash-tts");
+    assert.equal(body.generation_config.speech_config[0].voice,"Kore");
+    return Response.json({steps:[{type:"model_output",content:[{type:"audio",data:wav([700]).toString("base64")}]}]});
+  });
+  const [clip]=await recordBatch(["Hands on head"],"fixture","gemini-3.8-flash-tts");
+  assert.equal(clip.toString("ascii",0,4),"RIFF");
 });

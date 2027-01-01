@@ -73,6 +73,27 @@ const lean = {
 const lift = height(({ side }) => [leg(side)], (p, v, m) => -v * m.torso, ({ side }) => `knee${side}`);
 const pull = bothArms([[0.8, 0.6], [0.1, -1]], [[0.35, -0.94], [0, -1]]);
 const widePull = bothArms([[0.95, 0.3], [0.4, -0.9]], [[0.7, -0.7], [0.3, -0.95]]);
+const touchTargets = [0, 11, 25, 31];
+const touchView = {
+  bones: ({ step }) => {
+    const target = touchTargets[step];
+    return [...[arm(0),arm(1)], ...(step===0?[[7,0,8]]:[[target],[target+1]])];
+  },
+  goal: (p, {step}, t, m) => [0,1].map(s => {
+    const wrist=p[15+s], target=step===0?{x:p[0].x+m.out(s)*m.width*.25,y:p[0].y}:p[touchTargets[step]+s];
+    const point={x:mix(wrist.x,target.x,t),y:mix(wrist.y,target.y,t)};
+    return [wrist,point];
+  }),
+};
+// Forward extension is measured in depth, which a flat close-up can't show.
+// Mark the shoulder-height target and keep the active arm in view.
+const punchView = {
+  bones: ({side}) => [arm(side)],
+  goal: (p,{side},t,m) => {
+    const shoulder=p[11+side], span=m.width*.24;
+    return [[{x:shoulder.x-span,y:shoulder.y},{x:shoulder.x+span,y:shoulder.y}]];
+  },
+};
 
 const VIEWS = {
   "biceps-curls": curl,
@@ -93,6 +114,8 @@ const VIEWS = {
   "upper-back-stretch": { bones: () => [arm(0), arm(1)] },
   posture: { bones: () => [[11, 12], [11, 23, 25, 27], [12, 24, 26, 28]] },
   "heel-digs": { bones: ({ side }) => [[...leg(side), 29 + side, 31 + side]] },
+  "head-shoulders-knees-toes": touchView,
+  punch: punchView,
 };
 
 /**

@@ -230,6 +230,52 @@ test("a baseline move measures from where the player started", () => {
   assert.equal(run(MOVES["calf-raises"], frames).progress, 1);
 });
 
+test("head, shoulders, knees and toes counts one whole verse, in order", () => {
+  const hands = (y, elbowX = 0.14) => {
+    const pose = standing();
+    for (const [i, side] of [[15, 1], [16, -1]]) Object.assign(pose[i], { x: 0.5 + side * 0.07, y });
+    for (const [i, side] of [[13, 1], [14, -1]]) Object.assign(pose[i], { x: 0.5 + side * elbowX, y: (y + 0.25) / 2 + 0.07 });
+    return pose;
+  };
+  const [head, shoulders, knees, toes] = [0.15, 0.25, 0.68, 0.8].map((y) => hands(y));
+  const verse = (...poses) => run(MOVES["head-shoulders-knees-toes"], poses.flatMap(twice)).progress;
+  assert.equal(verse(head, shoulders, knees, toes), 1);
+  assert.equal(verse(head, knees, shoulders, toes), 0, "out of order");
+  assert.equal(verse(standing(), standing(), standing(), standing()), 0);
+  assert.equal(verse(hands(0.01), shoulders, knees, toes), 0, "reaching over the head is insufficient");
+  const hidden=toes.map(p=>({...p})); hidden[31].visibility=0;
+  assert.equal(verse(head, shoulders, knees, hidden), 0, "a hidden foot cannot complete the verse");
+  const wide=knees.map(p=>({...p})); wide[15].x=.95; wide[16].x=.05;
+  assert.equal(verse(head, shoulders, wide, toes), 0, "hands at knee height but away from the knees");
+});
+
+test("a punch is a bent arm thrown straight at shoulder height, then the other arm", () => {
+  const arms = (left, right) => {
+    const pose = standing();
+    for (const [i, straight, side] of [[0, left, 1], [1, right, -1]]) {
+      const x = 0.5 + side * 0.08;
+      // Straight: towards the camera. Bent: elbow down, fist back by the chin.
+      Object.assign(pose[13 + i], { x, y: straight ? 0.255 : 0.36, z: straight ? -0.12 : -0.02 });
+      Object.assign(pose[15 + i], { x, y: 0.26, z: straight ? -0.24 : -0.03 });
+    }
+    return pose;
+  };
+  const play = (...poses) => run(MOVES.punch, poses.flatMap(twice)).progress;
+  assert.equal(play(arms(false, false), arms(true, false)), 1);
+  assert.equal(play(arms(false, false), arms(true, false), arms(false, false), arms(false, true)), 2);
+  assert.equal(play(standing(), standing()), 0, "arms hanging");
+  assert.equal(play(arms(false,false),arms(true,false),arms(false,false),arms(true,false)),1,"same arm twice");
+  const from=arms(false,false), to=arms(true,false);
+  const slow=Array.from({length:26},(_,i)=>from.map((point,j)=>{
+    const end=to[j], amount=i/25;
+    return {...point,x:point.x+(end.x-point.x)*amount,y:point.y+(end.y-point.y)*amount,z:point.z+(end.z-point.z)*amount};
+  }));
+  assert.equal(run(MOVES.punch,[...twice(from),...slow,...twice(to)]).progress,0,"a slow reach is not a punch");
+  const sideways=arms(true,false); Object.assign(sideways[13],{x:.70,z:0}); Object.assign(sideways[15],{x:.82,z:0});
+  assert.equal(play(from,sideways),0,"a side stretch is not a forward punch");
+  assert.equal(run(MOVES.punch,[...twice(from),null,...twice(to)]).progress,0,"an unseen stroke cannot score");
+});
+
 test("standing still scores nothing except on the stand-still game", () => {
   for (const [id, move] of Object.entries(MOVES)) {
     const out = run(move, Array(60).fill(standing()));

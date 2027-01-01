@@ -118,5 +118,17 @@
     "icon": "🫸",
     "goal": "Push it off stage",
     "success": "Out of the way!"
+  },
+  "singalong": {
+    "label": "Sing",
+    "icon": "🎵",
+    "goal": "Head to toes",
+    "success": "Top of the pops!"
+  },
+  "punch": {
+    "label": "Punch",
+    "icon": "🥊",
+    "goal": "Knock it about",
+    "success": "Knockout!"
   }
 }

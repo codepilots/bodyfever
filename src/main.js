@@ -303,6 +303,13 @@ async function loadMoveList() {
     }
     if (group.children.length) groups.push(group);
   }
+  const party = document.createElement("optgroup");
+  party.label = "Party moves";
+  for (const id of ["head-shoulders-knees-toes", "punch"]) {
+    const name = id.replaceAll("-", " ");
+    party.append(new Option(name[0].toUpperCase() + name.slice(1), id));
+  }
+  groups.push(party);
   const seated = document.createElement("optgroup");
   seated.label = "Seated versions";
   for (const [id, move] of Object.entries(MOVES)) {

@@ -83,6 +83,24 @@ test("the desk refuses anything that breaks the show's rules",async()=>{
   assert.equal(room.published,true);
 });
 
+test("the director can use the party games with appropriate props and sound effects",async()=>{
+  const library=await openLibrary({dir:nowhere});
+  const props=library.all("prop"), backdrop=library.all("backdrop")[0];
+  const bag=props.find(p=>p.name==="sponge")??props.find(p=>p.name==="orange basketball");
+  const animal=props.find(p=>p.tags.includes("animal"));
+  const second=props.find(p=>p.id!==bag.id && p.id!==animal.id);
+  const room=desk({headlines:[{topic:"Boxing record"},{topic:"Dance festival"}],library,size:2});
+  const {templates}=await room.use("list_templates");
+  assert.ok(templates.some(t=>t.template==="punch" && t.moves.includes("punch")));
+  assert.ok(templates.some(t=>t.template==="singalong" && t.moves.includes("head-shoulders-knees-toes")));
+  const base={...rows[0],headline:1,template:"punch",move:"punch",prop:bag.id,backdrop:backdrop.id,challenge:`Punch the ${bag.name}!`,hitSound:"impact"};
+  assert.match((await room.use("add_game",{...base,prop:animal.id,challenge:`Punch the ${animal.name}!`})).error,/inanimate prop/);
+  assert.equal((await room.use("add_game",base)).needed,1);
+  assert.equal((await room.use("add_game",{...base,headline:2,template:"singalong",move:"head-shoulders-knees-toes",prop:second.id,challenge:`Touch head to toes with the ${second.name}!`,target:3,hitSound:"clap"})).needed,0);
+  assert.equal(room.games()[1].target,2);
+  assert.equal((await room.use("publish")).published,true);
+});
+
 test("the agent loop builds a show from the tools, and keeps the art it used",async t=>{
   const dir=await scratch(t), library=await openLibrary({dir});
   const [props,sets]=["prop","backdrop"].map(type=>library.all(type).map(i=>i.id));

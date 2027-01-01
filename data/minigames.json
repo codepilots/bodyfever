@@ -18,5 +18,7 @@
   "kick": ["sideways-leg-lift"],
   "flamingo": ["one-leg-stand"],
   "eavesdrop": ["neck-stretch"],
-  "shove": ["wall-press-up"]
+  "shove": ["wall-press-up"],
+  "singalong": ["head-shoulders-knees-toes"],
+  "punch": ["punch"]
 }

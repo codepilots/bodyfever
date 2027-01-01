@@ -24,7 +24,7 @@ export function stepDirections(game){
 export function tips(id){
   const move=MOVES[id];
   const all=[...(move.steps ?? [move.hold])].flatMap(step=>step.checks ?? []).map(check=>check.tip);
-  return [...new Set([...all,move.other,move.steadyTip].filter(Boolean))];
+  return [...new Set([...all,move.other,move.steadyTip,move.motion?.tip].filter(Boolean))];
 }
 
 /** A tip for the screen, warmer when the player is close. */

@@ -17,7 +17,8 @@ export function lineup(show) {
     key:"boss",title:"Stop the press",backdrop:show.press,seconds:7,
     speed:3,move,target:2,topic:"Boss • "+(i+1)+"/2",goal:"Jam the headline machine",
     success:i?"Press stopped!":"One gear left!",failure:"The printer eats your lunch."
-  }))].map(game=>withReps(game,repsChoice(show.reps)));
+  }))].map(game=>withReps(game,repsChoice(show.reps)))
+    .map(game=>MOVES[game.move].seconds>game.seconds?{...game,seconds:MOVES[game.move].seconds}:game);
 }
 
 const actions={
@@ -33,6 +34,8 @@ const actions={
   "sideways-walking":"Shuffle side to side", "simple-grapevine":"Cross your feet, then step apart",
   "chest-stretch":"Open both arms wide and straighten them", "upper-back-stretch":"Hold hands together out front",
   posture:"Stand tall",
+  "head-shoulders-knees-toes":"Touch your head, shoulders, knees and toes. Bend your knees if you like",
+  "punch":"Punch forward with each arm in turn",
   "sideways-leg-lift":"Kick each leg out to the side", "one-leg-stand":"Stand on one foot",
   "neck-stretch":"Tip your ear to your shoulder", "wall-press-up":"Push both hands away from your chest"
 };
@@ -84,6 +87,8 @@ const stories={
   flamingo:["Flamingo time! Keep the story dry!", "Dry as toast!", "Splashdown!"],
   eavesdrop:["Tilt in and catch the gossip!", "You heard it first!", "The line went dead."],
   shove:["Shove that giant story off stage!", "Cleared the desk!", "Still in the way."],
+  singalong:["Head to toes with that story!", "Word perfect!", "Lost the tune."],
+  punch:["Punch that headline into shape!", "Knockout news!", "Saved by the bell."],
   boss:["Stop the headline machine!", "Gear stopped!", "The press rolls on!"]
 };
 

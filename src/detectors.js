@@ -108,7 +108,13 @@ export function createMoveDetector(move) {
     missing = new Set();
     reading = {};
     if (!pose) {
-      for (const t of tracks) t.frames = 0;
+      for (const t of tracks) {
+        t.frames = 0;
+        if (move.motion) {
+          t.step = 0;
+          t.motion = null;
+        }
+      }
       held = 0;
       return result(false);
     }
@@ -184,7 +190,39 @@ export function createMoveDetector(move) {
     for (const side of activeSides) {
       const track = tracks[side];
       const allowance = track.step === move.steps.length - 1 ? ease * EASE_BACK : ease;
-      const { visible, value: seen } = attempt(pose, () => judge(move.steps[track.step], pose, delta, side, allowance));
+      let { visible, value: seen } = attempt(pose, () => judge(move.steps[track.step], pose, delta, side, allowance));
+      let reach;
+      if (move.motion) {
+        if (visible) {
+          const measured = attempt(pose, () => move.motion.measure(pose, side));
+          visible = measured.visible;
+          reach = measured.value;
+        }
+        if (!visible) {
+          track.step = track.frames = 0;
+          track.motion = null;
+          continue;
+        }
+        if (track.step > 0) {
+          const stroke = track.motion, seconds = (timeMs - stroke.time) / 1000;
+          // A gap cannot turn an unseen extension into a fast movement.
+          if (seconds > MAX_DT) {
+            track.step = track.frames = 0;
+            track.motion = null;
+            continue;
+          }
+          const extension = reach - stroke.last;
+          if (reach <= stroke.start + 0.07) {
+            stroke.start = reach;
+            stroke.fastTravel = 0;
+          } else if (seconds > 0 && extension / seconds >= move.motion.speed) stroke.fastTravel += extension;
+          stroke.last = reach;
+          stroke.time = timeMs;
+          if (seen.met && (reach - stroke.start < move.motion.travel || stroke.fastTravel < move.motion.travel * 0.6)) {
+            seen = { met: false, amount: 0.65, tip: move.motion.tip };
+          }
+        }
+      }
       const value = visible && seen.met;
       if (visible && (!anyVisible || (seen.amount ?? 0) > (reading.amount ?? 0))) reading = seen;
       anyVisible ||= visible;
@@ -192,9 +230,11 @@ export function createMoveDetector(move) {
       if (track.frames < CONFIRM_FRAMES) continue;
       track.frames = 0;
       track.step += 1;
+      if (move.motion && track.step === 1) track.motion = { start: reach, last: reach, time: timeMs, fastTravel: 0 };
       stuck = 0;
       if (track.step === move.steps.length) {
         track.step = 0;
+        if (move.motion) track.motion = null;
         // Both sides finishing on the same frame is one movement, not two.
         if (!counted) progress += 1;
         counted = true;
