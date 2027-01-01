@@ -1,0 +1,22 @@
+#newsbar { display:flex; align-items:center; gap:14px; margin:12px 0; font-size:14px; }
+#daily { background:var(--lime); color:#111; font:900 14px system-ui; padding:12px; border:0; border-radius:8px; cursor:pointer; flex:none }
+#daily:disabled { background:var(--line); color:var(--ink); cursor:default }
+#bulletin:not([hidden]) + #teaser,.on-air .hud,.on-air .direction { display:none }
+#bulletin b { color:var(--magenta); letter-spacing:.08em }
+#broadcast { position:absolute; inset:0; pointer-events:none; color:white }
+#cue { position:absolute; bottom:0; width:100%; text-align:center; background:#0b0d12ed; color:var(--lime); font:1000 clamp(18px,4vw,54px)/1.2 system-ui; padding:6px }
+#clock { position:absolute; right:3%; top:4%; color:black; background:var(--lime); padding:4px 14px; border-radius:40px; font:900 clamp(20px,4vw,42px) system-ui }
+#scene { position:absolute; top:4%; left:2%; width:min(30%,215px); height:min(72%,250px); background:#111329ed; border:2px solid var(--cyan); border-radius:18px; overflow:hidden; container-type:size }
+#scene span { position:absolute; inset:0; display:grid; place-items:center; transition:transform .12s linear; font-size:min(30cqw,26cqh) }
+#scene #tool { top:62%; font-size:14cqw }
+#scene #prop { bottom:67%; font-size:15cqw }
+#meter { position:absolute; bottom:3%; width:90%; left:5%; height:12px }
+#edition { margin-top:16px; padding:20px; background:#fff6dd; color:#171710; font-family:Georgia,serif }
+#edition h2 { margin:6px 0 12px; border-block:4px double; text-align:center; font-size:clamp(26px,6vw,60px) }
+#headline { text-transform:uppercase; font-size:24px }
+#scores { line-height:1.6; padding-left:22px; margin:0 }
+@media(max-width:600px){
+  #newsbar { flex-wrap:wrap; gap:6px }
+  #scene #star { scale:.65 }
+}
+.move-controls[hidden] { display:none }

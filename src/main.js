@@ -1,3 +1,4 @@
+import { broadcast } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
 
@@ -274,6 +275,7 @@ function loop() {
     const screen = landmarks.map((l) => ({ ...l, x: l.x * aspect }));
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
+  broadcast(pose, performance.now());
   showProgress(detector.update(pose, performance.now()), Boolean(landmarks));
 }
 
