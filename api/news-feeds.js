@@ -11,8 +11,7 @@ const categories = {
 export function selectTopics(topics, requested) {
   const feed=newsFeed(requested);
   const selected=topics.filter(item=>{
-    if(feed==="mixed") return true;
-    if(feed==="current" || feed==="trending") return item.source===feed;
+    if(feed==="mixed" || feed==="world") return true;
     return categories[feed].test(item.topic+" "+(item.about ?? ""));
   });
   return [...new Map(selected.map(item=>[item.topic,item])).values()];

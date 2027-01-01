@@ -1,11 +1,10 @@
 // Shared allowlist for the browser, daily API and speech API.
 export const NEWS_FEEDS = {
   mixed: "Mixed news",
-  current: "Current events",
-  trending: "Trending on Wikipedia",
-  science: "Science & technology",
-  sport: "Sport",
+  world: "World & oddities",
   culture: "Culture & entertainment",
+  sport: "Sport",
+  science: "Science & nature",
 };
 
 export function newsFeed(value) {

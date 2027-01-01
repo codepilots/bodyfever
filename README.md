@@ -6,7 +6,7 @@ Silly WarioWare-style fitness microgames you play by moving in front of your web
 
 - **Input:** laptop webcam → [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) (`@mediapipe/tasks-vision@1.5.0`, Apache-2.0, WASM + WebGL GPU delegate). 33 landmarks per frame; squat / star-jump / punch detectors built on joint angles with hysteresis (state machines).
 - **Output:** a stream of short (5–15 s) microgames — "hundreds of silly minigames" vocabulary — rendered in the browser and controlled by body movement.
-- **The twist:** a short Gemini API agent loop reads today's news (Wikipedia Current Events + trending topics) and instantiates a new microgame from the template library for whatever is happening in the world.
+- **The twist:** a short Gemini API agent loop reads today's stories (gathered from Wikipedia and chosen by a Gemini editor) and instantiates a new microgame from the template library for whatever is happening in the world.
 
 ## Hackathon
 
@@ -34,6 +34,7 @@ No build step — ES modules and a Node.js 22.13+ server. Camera access requires
 npm start          # Node.js local server on port 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
+npm run show          # make today's show now; add "-- world" for another feed
 npm run costs         # tokens and price of today's Gemini requests, by model and job
 npm run replay        # list test recordings; add "-- last" to step through the newest
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
@@ -61,6 +62,8 @@ MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licenc
 ## Daily edition
 
 Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that variable on the server. Keep it out of browser code. Serve the Node function at `GET /api/daily` alongside the static client. Both local start commands include it.
+
+Each day starts with the stories (`api/reporter.js`). Our code asks Wikipedia for sentences dated in the last few days, yesterday's popular articles and the past week's "Did you know" facts. One call to `gemini-helium`, as editor, picks the best for every feed and writes a headline and a spoken line for each. A story with a name or number that is not in its source is refused. If there is no paper, popular topics and Current events are used instead.
 
 Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs the newsroom as an agent loop (`api/newsroom.js`):
 
@@ -93,7 +96,7 @@ The proposal catalogue is separate from the playable subset. Pass the JSON files
 
 Play Daily Show enters fullscreen where supported. Use **Repeat** to hear the current round again, **Sound off** to mute, or **Exit show** to return to practice. The show introduces the news topic, challenge, exercise name and target before starting the timer. During play, spoken directions follow confirmed movement steps and repeat if progress stalls. The result closes the story. The avatar interacts with props using projected joints. Camera landmarks provide the same attachment points while the avatar loads.
 
-The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues and news. Current Events summaries and short article introductions or descriptions come from Wikipedia contributors, CC BY-SA 4.0. Pageview topics are identified as trending. The results include transcripts and source links. Local fallback editions contain movement cues only.
+The server uses Gemini 3.8 Flash-Lite TTS with the Kore voice for movement cues and news. Current Events summaries and article introductions come from Wikipedia contributors, CC BY-SA 4.0, shortened and adapted. For a popular article, the writer tells its story in one or two sentences from the introduction; a retelling with a name or number that is not in the source is refused, and two of the article's own sentences are read instead (`api/story.js`). Pages that are among the most read every week are left out, because they have no news behind them. The results include transcripts and source links. Local fallback editions contain movement cues only.
 
 ### Music
 
@@ -114,10 +117,12 @@ Turn on **Settings → Testing → Record my moves** when a movement does not co
 
 ## Settings
 
-Open **Settings** to choose Mixed news, Current events, Trending on Wikipedia, Science & technology, Sport, or Culture & entertainment. Subject feeds filter the titles and descriptions from the same Wikimedia sources before the newsroom selects games. Each feed has a separate saved daily edition. If the selected feed lacks five suitable stories or generation fails, the loading screen identifies the local fallback.
+Open **Settings** to choose Mixed news, World & oddities, Culture & entertainment, Sport, or Science & nature. One editor's run a day fills them all. Each feed has a separate saved daily edition. If the selected feed lacks five suitable stories or generation fails, the loading screen identifies the local fallback.
 
 **Show length** is Quick (3 games), Standard (5 games) or Long. Each ends with a boss. Long plays the science, sport and culture feeds as three editions, with a skippable break between them. The first edition loads before play and the rest load during it. Games are ordered to vary the kind of movement, a story is never told twice in one show, and finishing early still prints a front page. **Past shows** on the main page plays a saved show from a previous day again.
 
 **Reps per round** sets every target in the daily show, including the boss, from 2 to 5. Hold rounds use the same number of seconds. Rounds get longer to fit, up to 15 seconds. The games stay the same, but introductions that state a new target are recorded the first time they are needed.
+
+`MAKE_SHOWS=no` stops the server making new shows: saved shows and past games still play, and `npm run show` makes one on request. Leave it on for the public app.
 
 The news feed, show length, reps per round, avatar appearance, sound, camera, camera shape and zoom, practice move and practice mode are saved in browser local storage. Camera IDs and appearance choices stay on the device. The game's speech cache is shared across editions by clip content.

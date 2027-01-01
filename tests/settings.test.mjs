@@ -39,13 +39,12 @@ test("news feeds only offer their selected source or category",()=>{
   ];
   const pick=feed=>selectTopics(topics,feed).map(t=>t.topic);
   assert.deepEqual(pick("mixed"),topics.map(t=>t.topic));
-  assert.deepEqual(pick("current"),[topics[0].topic,topics[2].topic]);
-  assert.deepEqual(pick("trending"),[topics[1].topic,topics[3].topic,topics[4].topic]);
+  assert.deepEqual(pick("world"),topics.map(t=>t.topic));
   assert.deepEqual(pick("science"),[topics[0].topic,topics[4].topic]);
   assert.deepEqual(pick("sport"),[topics[1].topic]);
   assert.deepEqual(pick("culture"),[topics[2].topic,topics[3].topic]);
   assert.equal(newsFeed("__proto__"),"mixed");
-  assert.equal(Object.keys(NEWS_FEEDS).length,6);
+  assert.equal(Object.keys(NEWS_FEEDS).length,5);
 });
 
 test("daily editions are cached independently for each feed",async t=>{

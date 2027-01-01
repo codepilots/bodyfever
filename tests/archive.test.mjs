@@ -7,6 +7,7 @@ import {pathToFileURL} from "node:url";
 import {fillers,pastShows,readShow,fileName} from "../api/archive.js";
 import {cachedProgramme,narrate,pastShow,programme} from "../api/daily.js";
 import {desk} from "../api/newsroom.js";
+const noPaper=async()=>{ throw Error("No paper in tests"); };
 
 const art={sky:"navy"};
 const game=(key,move,topic)=>({key,move,topic,title:topic,speed:1,target:2,seconds:10,goal:"Go",lines:["Go!","Yes!","No!"],
@@ -45,7 +46,7 @@ test("fillers prefer the same feed, never clash, and are not refilled from fille
 test("with no news the show plays past games, says so, and is not saved as today's",async t=>{
   const dir=await folder(t,show("2026-12-31","mixed"));
   t.mock.method(globalThis,"fetch",async()=>new Response("",{status:503}));
-  const today=await cachedProgramme("2027-01-01","fixture",{dir});
+  const today=await cachedProgramme("2027-01-01","fixture",{dir,make:(day,key,o)=>programme(day,key,{...o,paper:noPaper})});
   assert.equal(today.live,false);
   assert.ok(today.games.every(g=>g.from==="2026-12-31"));
   const {narration}=await narrate(today);
@@ -78,7 +79,7 @@ test("a thin day asks Gemini only for the stories there are, then fills the rest
   });
   const {openLibrary}=await import("../api/library.js");
   const library=await openLibrary({dir:new URL("none/",dir)});
-  const made=await programme("2027-01-01","fixture",{library,past:await pastShows("2027-01-01",dir)});
+  const made=await programme("2027-01-01","fixture",{paper:noPaper,library,past:await pastShows("2027-01-01",dir)});
   assert.match(asked,/exactly 2 games/);
   assert.equal(made.live,true);
   assert.deepEqual(made.games.map(g=>g.from),[undefined,undefined,"2026-12-31","2026-12-31","2026-12-31"]);
@@ -99,6 +100,16 @@ test("a replay keeps its games and wording, and only days that were saved can be
   for(const [day,feed] of [["2026-12-31","sport"],["2026-12-30","science"],["../x","science"],["2999-01-01","science"]]) {
     assert.equal(await pastShow(day,feed,0,dir),null);
   }
+});
+
+test("while new shows are paused, past games play and nobody is asked for anything",async t=>{
+  const dir=await folder(t,show("2026-12-31","mixed"));
+  const mock=t.mock.method(globalThis,"fetch",async()=>new Response("",{status:503}));
+  const today=await cachedProgramme("2027-01-01","fixture",{dir,fresh:false});
+  assert.equal(today.live,false);
+  assert.ok(today.games.every(g=>g.from==="2026-12-31"));
+  assert.equal(mock.mock.callCount(),0);
+  assert.equal(await readShow("2027-01-01","mixed",dir),null);
 });
 
 test("a full day still needs five games",async()=>{

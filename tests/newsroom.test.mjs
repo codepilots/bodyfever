@@ -11,6 +11,7 @@ import {desk} from "../api/newsroom.js";
 import {preview} from "../api/preview.js";
 import {safe} from "../api/safety.js";
 import {checkArt} from "../src/art.js";
+const noPaper=async()=>{ throw Error("No paper in tests"); };
 
 const nowhere=new URL("file:///nonexistent/library/");
 const nameOf=item=>"Look, "+item.name+"!";
@@ -109,7 +110,7 @@ test("the agent loop builds a show from the tools, and keeps the art it used",as
     }
     return reply([call("publish")]);
   });
-  const show=await programme("2027-01-01","fixture",{library,options:{pause:0}});
+  const show=await programme("2027-01-01","fixture",{paper:noPaper,library,options:{pause:0}});
   assert.equal(show.live,true);
   assert.deepEqual(show.games.map(g=>g.topic),titles.slice(0,5));
   assert.equal(show.games[0].prop.name,"pink square");

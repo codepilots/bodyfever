@@ -27,7 +27,11 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 
 ### Wikimedia pageviews — top articles
 
-- **What it is:** the most-read Wikipedia articles of the previous day, used as a topic spark alongside Current events.
+- **What it is:** the most-read Wikipedia articles of the previous day, used to find articles with recent news.
+
+### Wikipedia — articles and "Did you know"
+
+- **What it is:** sentences about the last few days from Wikipedia articles, and facts from the front page's "Did you know" archive, shortened and adapted. CC BY-SA 4.0, "Wikipedia contributors".
 - **Where:** `https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/YYYY/MM/DD`
 - **Licence:** pageview metrics are CC0 (Wikimedia REST API); article titles are from Wikipedia (CC BY-SA 4.0).
 - **Attribution:** "Wikimedia pageviews data (CC0), Wikimedia REST API."
@@ -70,7 +74,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 ### Gemini API (Google)
 
 - **What it is:** an agent that builds the daily show from today's news: it screens topics, picks game templates, writes the lines and draws the props and backdrops (called server-side; the API key never ships in browser code). The drawings in `data/library.json` were also made by Gemini through this project's own tools.
-- Gemini 4 Neon writes the punchlines and chooses the big endings. Gemini Helium draws the surprise objects in them, and is the backup writer.
+- Gemini 4 Neon writes the punchlines and chooses the big endings. Gemini Helium chooses and writes the day's stories, draws the props, backdrops and surprise objects, and is the backup writer.
 - Gemini 3.8 Flash-Lite TTS reads the server-selected movement instructions and Wikipedia summaries with the Kore voice. Browser speech synthesis provides fallback playback. The recordings in `assets/speech/` were made with it by this project's own script.
 - Lyria 4 (through the Gemini API) writes and records the workout tracks from the lead story, including the spare track `assets/music/spare.mp3` ("Bullseye Bounce", made on 2027-01-01 for this project). The music is AI-generated and carries Google's SynthID watermark.
 - **Terms:** Google APIs Terms of Service / Gemini API terms — <https://ai.google.dev/gemini-api/terms>.
@@ -90,7 +94,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **Licence:** CC0 1.0 — <https://creativecommons.org/publicdomain/zero/1.0/>. This is a pre-existing asset, not made during the hackathon.
 - **Changes:** textures, eyes, brows and lashes removed by `scripts/prepare-avatars.py`; posing, clothes, trainers, outlines and every hair style except "short" are our own code.
 
-The bundled audio consists of Gemini speech and the OpenAI Sound effects above.
+Apart from the Gemini speech, Lyria music and OpenAI Sound effects above, no third-party audio is included in this repository.
 
 For one-off development verification of the pose pipeline (not part of the app, not committed), a photo from Wikimedia Commons was used locally: "TRX exercise Squat 2.jpg" by PTPioneer, CC BY 2.0, <https://commons.wikimedia.org/wiki/File:TRX_exercise_Squat_2.jpg> (via <https://www.flickr.com/photos/182613284@N02/48834308796/>).
 

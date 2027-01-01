@@ -7,7 +7,7 @@ export const LENGTHS={
   long:{games:5,about:"Three editions, three bosses",feeds:["science","sport","culture"]},
 };
 export const BREATHER=25; // seconds between editions
-const SHORT={mixed:"News",current:"News",trending:"Trending",science:"Science",sport:"Sport",culture:"Culture"};
+const SHORT={mixed:"News",world:"World",science:"Science",sport:"Sport",culture:"Culture"};
 export const shortName=feed=>SHORT[newsFeed(feed)];
 
 /** What to ask the server for, in order. A replay is always the one show that was picked. */

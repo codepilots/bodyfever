@@ -19,17 +19,18 @@ test("all show moves have instructions, including both halves of the boss",async
   for(const clip of show.narration) assert.doesNotMatch(clip.text,/Wikipedia|In the news/);
 });
 
-test("narration distinguishes a story from Wikipedia interest",async t=>{
+test("narration tells the story behind a popular title",async t=>{
   const show=await programme("2027-01-01");
   show.live=true;
   show.games[0].topic="A local pigeon wins the regional flying contest.";
   show.games[1].topic="New Year's Eve";
   t.mock.method(globalThis,"fetch",async()=>Response.json({query:{pages:[
-    {title:"New Year's Eve",description:"Last day of the year"}
+    {title:"New Year's Eve",description:"Last day of the year",extract:"New Year's Eve (31 December) is the last day of the year. People watch fireworks."}
   ]}}));
   const {narration}=await narrate(show);
   assert.match(narration[0].text,/In the news. A local pigeon/);
-  assert.match(narration[1].text,/Trending on Wikipedia. New Year's Eve, Last day/);
+  assert.match(narration[1].text,/^New Year's Eve is the last day of the year\. People watch fireworks\. /);
+  assert.doesNotMatch(narration[1].text,/Trending|Wikipedia/);
 });
 
 test("concurrent TTS calls share generation and persist the WAV, never an error",async t=>{

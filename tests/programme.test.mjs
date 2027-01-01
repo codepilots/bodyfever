@@ -9,8 +9,8 @@ const bosses=[item("punch","Boss","boss"),item("squat","Boss","boss")];
 const moves=list=>list.map(i=>i.game.move);
 
 test("each length asks for the right editions, and a replay is always one",()=>{
-  assert.deepEqual(editionsFor({length:"standard",feed:"trending"}),[{feed:"trending"}]);
-  assert.deepEqual(editionsFor({length:"long",feed:"trending"}).map(e=>e.feed),["science","sport","culture"]);
+  assert.deepEqual(editionsFor({length:"standard",feed:"world"}),[{feed:"world"}]);
+  assert.deepEqual(editionsFor({length:"long",feed:"world"}).map(e=>e.feed),["science","sport","culture"]);
   assert.deepEqual(editionsFor({length:"long",feed:"mixed",replay:{day:"2026-12-31",feed:"sport"}}),[{day:"2026-12-31",feed:"sport"}]);
 });
 

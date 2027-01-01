@@ -1,6 +1,6 @@
 // Local HTTPS static server for testing the webcam app from other devices.
 // No dependencies; needs the `openssl` command to make a self-signed certificate.
-import daily, { currentShow } from '../api/daily.js';
+import daily, { currentShow, makesShows } from '../api/daily.js';
 import shows from "../api/shows.js";
 import speech, { prepareSpeech } from "../api/speech.js";
 import track, { makesTracks, trackFor } from "../api/track.js";
@@ -74,7 +74,8 @@ async function handle(req, res) {
 }
 
 // Build and record each day's show before anyone asks for it. Repeat calls are free once it is made.
-if (process.env.GEMINI_API_KEY) {
+if (process.env.GEMINI_API_KEY && !makesShows()) console.log("New shows are paused. Make one with: npm run show");
+else if (process.env.GEMINI_API_KEY) {
   const prepare = async () => {
     try {
       const show = await currentShow();

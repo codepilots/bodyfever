@@ -9,6 +9,8 @@ import {direct} from "./newsroom.js";
 import {openLibrary} from "./library.js";
 import {cacheDir,fileName,fillers,pastShows,readShow} from "./archive.js";
 import {safe} from "./safety.js";
+import {forFeed,paperFor} from "./reporter.js";
+import {evergreen,sentences,tell} from "./story.js";
 import rules from "../data/mechanics.json" with {type:"json"};
 
 async function read(url, options = {}) {
@@ -39,18 +41,52 @@ async function describe(titles) {
     .map(topic=>({topic,about:about.get(topic),source:"trending"}));
 }
 
-async function topics(day,feed) {
-  const date = new Date(day);
-  date.setUTCDate(date.getUTCDate()-1);
-  const path = date.toISOString().slice(0,10).replaceAll("-","/");
+/** The most-read articles `ago` days before a show. */
+async function mostRead(day,ago) {
+  const path=new Date(Date.parse(day)-ago*86400000).toISOString().slice(0,10).replaceAll("-","/");
+  const data=await read("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"+path);
+  return data.items[0].articles;
+}
+
+/** Yesterday's most-read titles, without the ones that are there every week. */
+async function trending(day) {
+  const [now,...past]=await Promise.allSettled([1,8,15,29].map(ago=>mostRead(day,ago)));
+  if(!now.value) throw now.reason;
+  const before=past.filter(p=>p.value).map(p=>new Map(p.value.map(a=>[a.article,a.views])));
+  return [...new Set(now.value.filter(a=>!evergreen(a.views,before.map(b=>b.get(a.article) ?? 0)))
+    .map(a=>a.article.replaceAll("_"," ")).filter(s=>!s.includes(":") && !/^(Main Page|List of )/.test(s) && safe(s)))].slice(0,100);
+}
+
+/** Wikipedia's introductions, by title. Missing ones are simply left out. */
+async function introductions(titles) {
+  const batches=[];
+  for(let i=0;i<titles.length;i+=20) batches.push(titles.slice(i,i+20));
+  const replies=await Promise.allSettled(batches.map(batch=>read("https://en.wikipedia.org/w/api.php?"+
+    new URLSearchParams({action:"query",format:"json",formatversion:"2",prop:"extracts|description",exintro:"1",explaintext:"1",
+      exlimit:"20",titles:batch.join("|")}))));
+  return new Map(replies.flatMap(r=>r.value?.query?.pages ?? []).map(p=>[p.title,p]));
+}
+
+/** The editor's stories, or, if there is no paper today, popular topics and current events. */
+async function topics(day,feed,key,log,paper) {
+  try {
+    const stories=forFeed(await paper(day,key,{log}),feed);
+    if(stories.length>=5) return stories.map(({article,kind,headline,story,source,game})=>({topic:article,source:kind,kind,headline,story,intro:source,
+      about:`${kind==="news"?"today's news":"odd fact"}: ${headline}. ${story}${game?` Game idea: ${game}`:""}`}));
+    log?.(`only ${stories.length} stories for ${feed}`);
+  } catch(error) { log?.("no stories: "+error.message); }
   const feeds = await Promise.allSettled([
-    feed==="trending"?[]:read("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&page=Portal:Current_events")
+    read("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&page=Portal:Current_events")
       .then(d=>eventTopics(d.parse.text).map(topic=>({topic,about:"",source:"current"}))),
-    feed==="current"?[]:read("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"+path)
-      .then(d=>describe([...new Set(d.items[0].articles.map(a=>a.article.replaceAll("_"," "))
-        .filter(s=>!s.includes(":") && s!=="Main Page" && safe(s)))].slice(0,100))),
+    trending(day).then(describe),
   ]);
-  return selectTopics(feeds.flatMap(f=>f.value ?? []),feed);
+  const chosen=selectTopics(feeds.flatMap(f=>f.value ?? []),feed);
+  // A title says little. The start of the article gives the director something to joke about.
+  const intros=await introductions(chosen.filter(t=>t.source==="trending").map(t=>t.topic));
+  return chosen.map(item=>{
+    const intro=sentences(intros.get(item.topic)?.extract).join(" ").slice(0,1200);
+    return intro?{...item,intro,about:item.about+". "+intro.slice(0,320)}:item;
+  });
 }
 
 export const localGames=["launch/squat","freeze/chest-stretch","beat/march-on-the-spot","reel/biceps-curls",
@@ -62,7 +98,7 @@ function local(day,library,feed) {
   // Each feed starts somewhere else in the list, so a long show is not the same edition three times.
   const offset=Math.floor(Date.parse(day)/86400000)+5*Object.keys(NEWS_FEEDS).indexOf(feed);
   const defaults=localGames;
-  const pick=(type,i)=>{ const all=library.all(type); return all[(offset+i)%all.length]; };
+  const pick=(type,i)=>{ const good=library.all(type).filter(item=>item.by), all=good.length>=5?good:library.all(type); return all[(offset+i)%all.length]; };
   return Array.from({length:5},(_,i)=>{
     const [key,move]=defaults[(offset+i)%defaults.length].split("/"), prop=pick("prop",i);
     return {key,move,speed:2,target:2,topic:prop.name,title:rules[key].label+" the "+prop.name.split(" ").at(-1),
@@ -70,14 +106,19 @@ function local(day,library,feed) {
   });
 }
 
-export async function programme(day,key,{library,log,options,past=[],punch=punchUp,feed:requestedFeed}={}) {
+/** New shows cost money. MAKE_SHOWS=no keeps to the ones already saved, until `npm run show`. */
+export const makesShows=()=>process.env.MAKE_SHOWS!=="no";
+
+export async function programme(day,key,{fresh:make=true,library,log,options,past=[],punch=punchUp,paper=paperFor,feed:requestedFeed}={}) {
   const feed=newsFeed(requestedFeed);
   library ??= await openLibrary();
   const spare=(games,count)=>fillers(past,{day,feed,games,count});
-  let rows;
-  if(key) {
+  let rows, intros=new Map(), told=new Map();
+  if(key && make) {
     try {
-      const headlines=await topics(day,feed);
+      const headlines=await topics(day,feed,key,log,paper);
+      intros=new Map(headlines.map(h=>[h.topic,h.intro]));
+      told=new Map(headlines.filter(h=>h.story).map(h=>[h.topic,h]));
       // Fresh news leads. Games from previous days fill any gap.
       const fresh=await direct({key,headlines,library,spare:spare([],5).length,log,options});
       const show=[...fresh,...spare(fresh,5-fresh.length)];
@@ -97,12 +138,22 @@ export async function programme(day,key,{library,log,options,past=[],punch=punch
     prop:picture(game.prop),backdrop:picture(game.backdrop)}));
   const press=library.search("backdrop","printing newspaper press",1)[0];
   // Saving each story's wording means a replay can use the same recorded speech.
+  games=games.map(g=>{
+    const item=!g.from && told.get(g.topic);
+    return item?{...g,summary:item.story,headline:item.headline,kind:item.kind}:g;
+  });
   const summaries=live?await summarise(games,true):[];
   // Games from past shows keep the jokes they were written with.
   if(live){
-    const fresh=games.filter(g=>!g.big), told=summaries.filter((_,i)=>!games[i].big);
-    const funnier=await punch(fresh,told,{key,library,log});
-    games=games.map(g=>fresh.includes(g)?funnier[fresh.indexOf(g)]:g);
+    const fresh=games.filter(g=>!g.big), sources=summaries.map((s,i)=>[told.get(games[i].topic)?.story,intros.get(games[i].topic) ?? s].filter(Boolean).join(" ")).filter((_,i)=>!games[i].big);
+    const funnier=await punch(fresh,sources,{key,library,log});
+    games=games.map((g,i)=>{
+      if(!fresh.includes(g)) return g;
+      const {story,...game}=funnier[fresh.indexOf(g)];
+      // A news item is already a full sentence. A title needs its story told.
+      if(story && intros.get(g.topic) && !told.has(g.topic)) summaries[i]=story;
+      return g.headline?{...game,headline:g.headline}:game;
+    });
   }
   return {version:2,day,feed,live,games:games.map((game,i)=>live?{...game,summary:summaries[i]}:game),...(press && {press:picture(press)})};
 }
@@ -110,11 +161,11 @@ export async function programme(day,key,{library,log,options,past=[],punch=punch
 // A live programme is good for its whole day, so keep it on disk and don't ask
 // Gemini again. Fallback programmes are never saved. Disk errors are ignored:
 // a read-only host just goes without the cache.
-export async function cachedProgramme(day,key,{dir=cacheDir,make=programme,log,feed:requestedFeed}={}) {
+export async function cachedProgramme(day,key,{dir=cacheDir,make=programme,fresh=true,log,feed:requestedFeed}={}) {
   const feed=newsFeed(requestedFeed);
   const saved=await readShow(day,feed,dir);
   if(saved) return saved;
-  const show={...await make(day,key,{log,feed,past:await pastShows(day,dir)}),feed};
+  const show={...await make(day,key,{fresh,log,feed,past:await pastShows(day,dir)}),feed};
   if(show.live) {
     try {
       await mkdir(dir,{recursive:true});
@@ -125,35 +176,21 @@ export async function cachedProgramme(day,key,{dir=cacheDir,make=programme,log,f
 }
 
 // Portal items are already short summaries. A pageview title is a trend, not
-// evidence that a particular event took place. Supply context from Wikipedia.
+// evidence that a particular event took place, so say what Wikipedia says about it.
 async function summarise(games,live) {
   const told=game=>game.key!=="boss" && game.summary===undefined && (live || game.from);
   const titles=games.filter(told).map(g=>g.topic).filter(t=>!/[.!?]$/.test(t) && !t.includes("|"));
-  const descriptions=new Map();
-  if(titles.length){
-    try {
-      const params=new URLSearchParams({action:"query",format:"json",formatversion:"2",
-        prop:"extracts|description",exintro:"1",explaintext:"1",exsentences:"1",exlimit:"5",
-        titles:titles.join("|")});
-      const result=await read("https://en.wikipedia.org/w/api.php?"+params);
-      for(const page of result.query.pages){
-        const first=page.extract?.replace(/\s*\([^()]*\)/g,"").trim();
-        const description=[first,page.description].find(s=>safe(s) && s.split(/\s+/).length<=15);
-        if(description) descriptions.set(page.title,description===first?first:page.title+", "+description+".");
-      }
-    } catch { /* Keep the attributed trending title. */ }
-  }
+  const pages=titles.length?await introductions(titles):new Map();
   return games.map(game=>{
     let summary=game.summary ?? "";
     if(told(game)){
-      const title=game.topic.replace(/ \([^()]+\)$/,"");
-      const description=descriptions.get(game.topic)?.replace(game.topic,title);
+      const title=game.topic.replace(/ \([^()]+\)$/,""), page=pages.get(game.topic);
       summary=titles.includes(game.topic)
-        ? "Trending on Wikipedia. "+(description??title+".")
+        ? tell(title,page?.extract,page?.description)
         : "In the news. "+game.topic;
     }
     // Old news must not be read out as today's.
-    return game.from?summary.replace(/^(In the news|Trending on Wikipedia)\. /,"From our archive. "):summary;
+    return game.from && summary?"From our archive. "+summary.replace(/^(In the news|Trending on Wikipedia|From our archive)\. /,""):summary;
   });
 }
 
@@ -197,13 +234,13 @@ export async function currentShow(requestedFeed,requestedReps) {
   const day=new Date().toISOString().slice(0,10);
   let entry=cache.get(feed);
   if(entry?.day!==day || Date.now()>=entry.retry) {
-    entry={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log,feed}),narrated:new Map()};
+    entry={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log,feed,fresh:makesShows()}),narrated:new Map()};
     cache.set(feed,entry);
   }
   // Every choice of reps shares one programme. Only the script changes.
   if(!entry.narrated.has(reps)) entry.narrated.set(reps,entry.promise.then(show=>narrate({...show,reps})));
   const show=await entry.narrated.get(reps);
-  if(!show.live && entry.retry===Infinity) entry.retry=Date.now()+900000;
+  if(!show.live && entry.retry===Infinity) entry.retry=Date.now()+(makesShows()?900000:20000);
   return show;
 }
 
