@@ -16,8 +16,12 @@ const hold = (hint, test, extra = {}) => ({ hint, hold: test, target: 5, ...extr
 
 // A step made of checks can say how close the player is and what to change.
 // more/less: read a number that should pass `limit`. `rest` is its value before moving.
+// `limit` and `rest` can be functions of the player's own measurements (`d`).
 // keep: something that must simply be true.
-const more = (read, limit, rest, tip) => ({ near: (...a) => (read(...a) - rest) / (limit - rest), tip, limit, rest });
+const value = (x, d) => (typeof x === "function" ? x(d) : x);
+const more = (read, limit, rest, tip) => ({
+  near: (m, d, s) => (read(m, d, s) - value(rest, d)) / (value(limit, d) - value(rest, d)), tip, limit, rest,
+});
 const less = more;
 const keep = (test, tip) => ({ near: (...a) => (test(...a) ? 1 : 0), tip, strict: true });
 const checks = (...list) => Object.assign((...a) => list.every((c) => c.near(...a) >= 1), { checks: list });
@@ -29,11 +33,18 @@ const mean = (fn) => (fn(0) + fn(1)) / 2;
 const lowest = (fn) => Math.min(fn(0), fn(1));
 const highest = (fn) => Math.max(fn(0), fn(1));
 
+// Straight legs rarely read as 180 degrees: it depends on the camera and the player. So
+// standing is learned (`d.rest`), and bends are judged against it.
+const straightLegs = { rest: { read: (m) => mean(m.knee), start: 170, lowest: 140 } };
+const standing = (d) => d.rest;
+const dipped = (limit) => (d) => Math.min(limit, d.rest - 13);
+const stood = (limit) => (d) => Math.min(limit, d.rest - 7);
+
 const kneeBend = (hint, down, up, extra, tip = "Squat lower") =>
   reps(hint, [
-    checks(less((m) => mean(m.knee), down, 172, tip)),
-    checks(more((m) => mean(m.knee), up, down, "Stand up straight")),
-  ], extra);
+    checks(less((m) => mean(m.knee), dipped(down), standing, tip)),
+    checks(more((m) => mean(m.knee), stood(up), dipped(down), "Stand up straight")),
+  ], { ...straightLegs, ...extra });
 
 // A knee coming up, measured against where it started.
 const kneeRaise = (hint, rise, extra) =>
@@ -80,10 +91,10 @@ const pressUp = (hint, up = "above") =>
 const armCurl = (raise) =>
   reps("Curl it up!", [
     checks(
-      less((m, d, s) => m.elbow(s), 75, 155, "Bend your elbow more"),
-      keep((m, d, s) => m[raise](s) < 45, "Tuck your elbow in"),
+      less((m, d, s) => m.elbow(s), 100, 150, "Bend your elbow more"),
+      keep((m, d, s) => m[raise](s) < 60, "Tuck your elbow in"),
     ),
-    checks(more((m, d, s) => m.elbow(s), 138, 75, "Straighten your arm")),
+    checks(more((m, d, s) => m.elbow(s), 130, 100, "Straighten your arm")),
   ], { sides: true, alternate: true, other: "Other arm", see: 0.3 });
 
 const sideLean = (measure, out, back) =>
@@ -230,7 +241,7 @@ export const MOVES = {
   // Strength and Flex videos
   posture: hold("Stand tall like royalty!", checks(
     keep((m) => Math.abs(m.lean()) < 5, "Stop leaning"),
-    keep((m) => mean(m.knee) > 160, "Straighten your legs"),
+    keep((m) => mean(m.knee) > 150, "Straighten your legs"),
   )),
   "standing-press-up": pressUp("Push-ups, but standing!"),
   squat: kneeBend("Squat!", 100, 160),
@@ -253,10 +264,11 @@ export const MOVES = {
       checks(more((m) => m.gap("ankle"), 0.75, 0.3, "Feet wider")),
       checks(
         keep((m) => m.gap("ankle") > 0.65, "Feet wider"),
-        less((m) => mean(m.knee), 120, 172, "Squat lower"),
+        less((m) => mean(m.knee), 120, standing, "Squat lower"),
       ),
-      checks(more((m) => mean(m.knee), 155, 120, "Stand up straight")),
+      checks(more((m) => mean(m.knee), stood(155), 120, "Stand up straight")),
     ],
+    { rest: { ...straightLegs.rest, until: 1 } }, // the bend is the second step
   ),
   "pull-up": pullDown("Pull yourself up (bar imaginary)!", 0, { rough: true }),
   "bench-dip": reps(

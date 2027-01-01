@@ -41,7 +41,7 @@ test("curling the wrong arm says so", () => {
 });
 
 test("a stuck player gets a tip, then an easier target, but standing still never counts", () => {
-  const small = { arms: [95, 170] };
+  const small = { arms: [115, 170] };
   const early = play("biceps-curls", [[5, {}], [100, small]]);
   assert.equal(early.step, 0);
   assert.equal(early.tip, "Bend your elbow more");
@@ -87,4 +87,34 @@ test("every move with tips has a close-up, aimed at what is measured", () => {
   const plan = closeup("calf-raises", figure(), out, 0);
   assert.ok(plan.line.goal < plan.line.now, "the goal line is above the shoulders");
   assert.ok(Math.abs(plan.line.now - 0.25) < 0.005, "the line sits on the shoulders");
+});
+
+/** Feed plain knee angles to a squat-like move, 30 frames a second. */
+function knees(id, parts) {
+  const detector = createMoveDetector({ ...MOVES[id], target: Infinity });
+  let now = 0, out, at;
+  for (const [seconds, angle] of parts) {
+    const from = at ?? angle;
+    for (let i = 1; i <= seconds * 30; i++) {
+      at = from + (angle - from) * Math.min(1, i / 10); // a third of a second to get there
+      out = detector.update({ missing: new Set(), knee: () => at, gap: () => 1 }, (now += 33));
+    }
+  }
+  return out.progress;
+}
+
+test("squats count however straight the camera thinks standing legs are", () => {
+  // A real player read about 160 degrees standing, and no mini squat counted.
+  for (const stand of [152, 160, 172]) {
+    for (const id of ["mini-squats", "knee-bends", "squat", "wide-squat"]) {
+      assert.equal(knees(id, [[1.5, stand], [1, 80], [1, stand], [1, 80], [1, stand]]), 2, `${id} at ${stand}`);
+    }
+  }
+});
+
+test("standing, swaying or staying down is not a squat", () => {
+  for (const id of ["mini-squats", "knee-bends", "squat"]) {
+    assert.equal(knees(id, [[3, 160], [1, 155], [1, 161], [1, 154], [1, 160]]), 0, id);
+    assert.equal(knees(id, [[2, 165], [6, 95]]), 0, id);
+  }
 });

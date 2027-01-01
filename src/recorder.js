@@ -29,7 +29,7 @@ export function createRecorder(save) {
    */
   function add(key, info, { landmarks, world, out, now }) {
     if (key !== source) finish();
-    if (!out || (out.done && key === closed)) return;
+    if (!out || (out.done && (key === closed || !current))) return;
     if (!current) {
       current = { version: 1, when: new Date().toISOString(), ...info, frames: [] };
       source = key;

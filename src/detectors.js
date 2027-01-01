@@ -13,6 +13,9 @@ const RELAX_DOWN = 0.12;
 const STUCK = 2.5;
 const EASE = [[4, 0.2], [8, 0.35]];
 const EASE_BACK = 0.4;
+// How fast, and from how far away, a learned resting value is lowered.
+const REST_DOWN = 1.5;
+const REST_RANGE = 25;
 const MAX_DT = 0.25; // a stalled frame can't add more hold time than this
 
 export function createMoveDetector(move) {
@@ -27,6 +30,7 @@ export function createMoveDetector(move) {
   let nextSide; // which side to ask for next
   let stuck; // seconds in view since the last step was met
   let ease;
+  let rest; // for `rest` moves: the learned value when the player is not moving
   let delta; // change from the starting measurements
   let reading; // how close this frame came, and what would fix it
 
@@ -43,6 +47,7 @@ export function createMoveDetector(move) {
     ease = 0;
     reading = {};
     delta = {};
+    rest = move.rest?.start;
   }
   reset();
 
@@ -92,7 +97,7 @@ export function createMoveDetector(move) {
       if (!worst || amount < worst.amount) worst = { amount, tip: check.tip };
     }
     const [{ limit, rest }] = test.checks;
-    const goal = limit === undefined ? undefined : rest + (limit - rest) * (1 - allowance);
+    const goal = typeof limit !== "number" || typeof rest !== "number" ? undefined : rest + (limit - rest) * (1 - allowance);
     return { met: worst.amount >= 1, amount: worst.amount, goal, tip: worst.amount >= 1 ? undefined : worst.tip };
   }
 
@@ -148,6 +153,15 @@ export function createMoveDetector(move) {
         }
       }
       for (const key of Object.keys(values)) delta[key] = values[key] - base[key];
+    }
+
+    if (move.rest) {
+      const { visible, value } = attempt(pose, () => move.rest.read(pose));
+      // Learn a lower value only between reps: part-way through one, the player is bending.
+      const between = tracks[0].step <= (move.rest.until ?? 0) && value > rest - REST_RANGE;
+      if (visible && (value > rest || between)) rest += (value - rest) * (1 - Math.exp(-(value > rest ? RELAX_UP : REST_DOWN) * dt));
+      rest = Math.max(rest, move.rest.lowest);
+      delta.rest = rest;
     }
 
     if (move.hold) {
