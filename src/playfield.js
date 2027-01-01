@@ -1,3 +1,5 @@
+import {COLORS,FLOOR,paintArt} from "./art.js";
+
 // Two transparent layers sandwich the 3D player. Coordinates are in stage-height units.
 const ink="#1a123c", milk="#fff8db", pink="#ff4b78", gold="#ffca32", mint="#baff48", blue="#49e9ff";
 const skies=[
@@ -59,6 +61,39 @@ export function playfield(canvas,props){
     }
   }
 
+  // The day's own set. It stands on the floor line and always covers the full width.
+  function set(art,width,t){
+    const k=Math.max(2.2,width/155), floor=336, top=floor-FLOOR*k;
+    const sky=c.createLinearGradient(0,Math.min(0,top),0,floor);
+    sky.addColorStop(0,COLORS[art.sky]); sky.addColorStop(1,COLORS[art.horizon]);
+    c.fillStyle=sky; c.fillRect(0,0,width,400);
+    c.fillStyle=COLORS[art.floor]; c.fillRect(0,floor,width,64);
+    c.save(); c.translate(width/2-80*k,top); c.scale(k,k);
+    paintArt(c,art,"backdrop",t);
+    c.restore();
+    // A veil of the horizon colour pushes the set back, so the player and props lead.
+    c.globalAlpha=.28; c.fillStyle=COLORS[art.horizon]; c.fillRect(0,0,width,floor); c.globalAlpha=1;
+  }
+  function prop(item,x,y,size,angle=0,alpha=1){
+    if(!item) return;
+    local(x,y,angle,()=>{
+      c.globalAlpha*=alpha;
+      c.scale(size/100,size/100); c.translate(-50,-50);
+      paintArt(c,item.art,"prop");
+    });
+  }
+  function flake(x,y,r,color=milk){
+    for(let i=0;i<3;i++) local(x,y,i*Math.PI/3,()=>line({x:-r,y:0},{x:r,y:0},color,Math.max(1.5,r*.22)));
+  }
+  function bolt(x,y,k){
+    local(x,y,0,()=>{ c.scale(k,k); poly(gold,4,-22,-13,4,-2,4,-5,22,13,-5,2,-5); });
+  }
+  function snail(x,y){
+    line({x:x-20,y:y+12},{x:x+18,y:y+12},ink,15); line({x:x-20,y:y+12},{x:x+18,y:y+12},mint,8);
+    line({x:x+17,y:y+10},{x:x+22,y:y-10},ink,4); dot(x+22,y-11,4,milk,2);
+    dot(x-4,y,15,pink,4); dot(x-4,y,7,gold,3);
+  }
+
   function line(a,b,color,width=4){
     c.strokeStyle=color; c.lineWidth=width;
     c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke();
@@ -83,7 +118,8 @@ export function playfield(canvas,props){
     const p=fill, age=elapsed-pulse, t=reduce?0:elapsed;
     const kick=reduce?0:Math.max(0,1-age*2);
     layer(canvas);
-    local(middle-300,38,0,()=>city(game.key,t));
+    if(game.backdrop) set(game.backdrop.art,width,t);
+    else local(middle-300,38,0,()=>city(game.key,t));
     layer(props);
     if(!joints) return; // Leave the camera unobstructed while the player gets into frame.
     const pt=name=>({x:joints[name].x*width,y:joints[name].y*400});
@@ -95,10 +131,7 @@ export function playfield(canvas,props){
     const side=Math.min(width*.34,250);
     const count=Math.round(s.progress*game.target);
     const down=out.step>0;
-    const topic=(x,y,r=23)=>{
-      dot(x,y,r,milk,4);
-      type(game.actor.icon,x,y,1.3*r);
-    };
+    const star=game.prop, big=Math.min(104,width*.25);
     const gloves=color=>hands.forEach(a=>dot(a.x,a.y,12,color,4));
     switch(game.key){
       case "launch":
@@ -107,33 +140,40 @@ export function playfield(canvas,props){
           poly(gold,foot.x-10,y,foot.x,y+10+kick*42,foot.x+10,y);
           box(foot.x-17,y-12,34,16,pink,6,3);
         }
-        // Rocket boosters follow the feet. Each thrust lifts the cargo.
-        local(middle+side,307-241*p+(down?10:0),0,()=>{
-          poly(pink,-40,35,0,-51,40,35);
-          box(-26,-48,52,90,milk,25);
-          poly(gold,-15,43,0,61+kick*40,15,43);
-          topic(0,-2,20);
+        // Boosters follow the feet. Each thrust lifts the cargo.
+        local(middle+side,282-205*p+(down?10:0),down?Math.sin(t*40)*.03:0,()=>{
+          for(const x of [-1,1]){
+            poly(gold,x*big*.42-9,big*.42,x*big*.42,big*.55+18+kick*44,x*big*.42+9,big*.42);
+            box(x*big*.42-11,-big*.3,22,big*.74,pink,9,4);
+            poly(milk,x*big*.42-11,-big*.3,x*big*.42,-big*.52,x*big*.42+11,-big*.3);
+          }
+          prop(star,0,0,big);
+          box(-big*.5,big*.12,big,9,gold,3,3);
         });
         break;
       case "stack":
         for(const [i,a] of hands.entries()){
-          const x=a.x+(i?1:-1)*28;
+          const x=a.x+(i?1:-1)*28, n=Math.floor((count+1-i)/2);
           box(x-43,a.y-4,86,11,milk,5,3);
-          const n=Math.floor((count+1-i)/2);
-          for(let j=0;j<n;j++){
-            box(x-33,a.y-22-j*17,66,17,"#cd6128",8,3);
-            box(x-33,a.y-26-j*17,66,12,gold,7,3);
-          }
-          if(n) box(x-9,a.y-16-n*17,18,11,milk,3,2);
+          for(let j=0;j<=n;j++) prop(star,x+(j%2?4:-3),a.y-24-j*36,j===n && n?44+kick*12:44,(j%2?1:-1)*.07);
         }
         break;
-      case "press":
-        box(hip.x-65,hip.y-5,130,19,gold,6);
-        for(let i=0;i<count;i++) local(middle-side,315-i*49,-.08,()=>{
-          box(-48,-43,96,86,milk); type("NEWS",0,-19,22,ink);
-          for(let j=0;j<3;j++) box(-32,j*10,64,4,ink,0,0);
+      case "press": {
+        // The plate comes down with the player. Each rep leaves a printed page.
+        const x=middle+side, y=down?232:168;
+        line({x:x-44,y:112},{x:x-44,y:318},ink,12); line({x:x+44,y:112},{x:x+44,y:318},ink,12);
+        line({x,y:112},{x,y},gold,14);
+        box(x-60,92,120,26,pink);
+        box(x-52,y,104,24,blue);
+        box(x-60,300,120,26,pink);
+        const page=(x,y,angle)=>local(x,y,angle,()=>{
+          box(-46,-54,92,108,milk,4,4); type("NEWS",0,-40,20,ink);
+          box(-36,-27,72,52,gold,2,2); prop(star,0,-1,50);
+          for(let j=0;j<2;j++) box(-36,32+j*9,72,4,ink,0,0);
         });
+        for(let i=0;i<count;i++) page(middle-side+(i%2?9:-6),296-i*46,(i%2?.08:-.07));
         break;
+      }
       case "boss":
         for(const [i,a] of hands.entries()){
           const x=middle+(i?side:-side);
@@ -147,78 +187,99 @@ export function playfield(canvas,props){
         }
         break;
       case "dodge": {
-        const x=middle-side;
-        const y=down?head.y-51:head.y;
-        if(s.phase>.31 && s.phase<.79)
-          poly(s.phase>.7?"#fff8db99":"#ffda5477",x,y-15,width,y-30,width,y+24,x,y+15);
-        box(x-32,y-28,64,56,ink);
-        dot(x,y,21,blue); dot(x,y,13,ink); dot(x-4,y-5,5,milk);
+        // It waits at the side, then flies over at head height while the player ducks.
+        const y=down?head.y-51:head.y, go=(s.phase-.5)/.45;
+        const from=middle-side-20, x=go<0?from+Math.sin(t*30)*(s.phase>.31?4:0):from+go*(side*2+90);
+        if(s.phase>.31 && go<1){
+          if(go>0) for(let i=1;i<4;i++) line({x:x-big*.4-i*16,y:y-24+i*12},{x:x-big*.4-i*16-34,y:y-24+i*12},milk,5);
+          prop(star,x,y,big*.85,go>0?go*5:0);
+        }
+        if(s.phase>.31 && go<0) type("!",from,y-big*.62,44,pink);
         break;
       }
       case "inflate": {
-        const a=hands[0], r=27+36*p;
-        const x=middle-side,y=Math.max(r+10,a.y-110);
-        line(a,{x,y},ink);
-        dot(x,y,r,pink,5);dot(x-r*.5,y-r*.5,r*.17,milk);
-        topic(x,y,17);
+        const a=hands[0], size=big*(.55+.85*p)+kick*14, x=middle-side, y=Math.max(size*.52,a.y-96);
+        line(a,{x,y},ink,6); line(a,{x,y},milk,2);
+        prop(star,x,y,size,Math.sin(t*2)*.08);
+        dot(a.x,a.y,10,pink,3);
         break;
       }
-      case "smash":
-        for(const [i,a] of hands.entries()){
-          const x=middle+(i?side:-side);
-          line(a,{x,y:a.y},ink,8);
-          box(x-31,a.y-20,62,40,gold);
-          for(let j=0;j<game.target-count;j++) box(x-38,317-j*31,76,30,pink);
+      case "smash": {
+        const x=middle+side, left=Math.ceil(12*(1-s.progress)-.001);
+        prop(star,x,262,big*(1+kick*.15),kick*.2);
+        for(let i=0;i<left;i++){
+          const row=Math.floor(i/3);
+          box(x-63+i%3*42+(row%2?6:-3),306-row*29,40,27,row%2?pink:"#d92b45",4,4);
         }
+        if(kick) for(let i=0;i<5;i++) local(x+(i-2)*46*(1.4-kick),220-60*Math.sin(kick*3)+i%2*20,age*9+i,()=>box(-12,-8,24,16,pink,3,3));
         gloves(blue);
         break;
+      }
       case "reel": {
-        const a=hands[1],x=middle+side;
-        const y=326-p*200+Math.sin(t*5)*4;
-        box(0,337,width,64,"#0099ee88",0,0);
-        line(a,{x,y:50},ink,9); line({x,y:50},{x,y},milk,3);
-        topic(x,y);
+        const a=hands[1], x=middle+side, y=338-p*190+Math.sin(t*5)*4, tip={x,y:62+kick*14};
+        prop(star,x,y,big*.9,Math.sin(t*4)*.12);
+        line(tip,{x,y:y-big*.42},milk,3);
+        // Waves cover whatever is still underwater.
+        for(let row=0;row<2;row++){
+          c.beginPath(); c.moveTo(0,400);
+          for(let i=0;i<=width+12;i+=12) c.lineTo(i,322+row*26+Math.sin(i*.045+t*(row?2:-2.6)+row)*6);
+          c.lineTo(width+12,400); c.closePath(); c.fillStyle=row?"#2f8df0cc":"#49e9ff99"; c.fill();
+        }
+        line(a,tip,ink,11); line(a,tip,gold,5);
+        dot(a.x,a.y,13,pink,4); dot(a.x,a.y,4,milk);
         break;
       }
-      case "freeze":
+      case "freeze": {
+        const x=middle+side, y=250, r=big*(.35+.33*p);
+        prop(star,x,y,big,p<1?Math.sin(t*14)*.1*(1-p):0);
+        box(x-r,y-r,2*r,2*r,"#85faffaa",14);
+        line({x:x-r*.6,y:y-r*.2},{x:x-r*.1,y:y-r*.7},milk,6);
         for(const a of hands){
-          const r=14+p*40;
-          box(a.x-r,a.y-r,2*r,2*r,"#85faffbb",12);
-          type("❄",a.x,a.y,1.3*r,ink);
+          const q=10+p*24;
+          box(a.x-q,a.y-q,2*q,2*q,"#85faffbb",9,4); flake(a.x,a.y,q*.7);
         }
-        for(let i=0;i<42*p;i++) dot(i*89%width,(i*73+t*70)%400,4,milk);
+        for(let i=0;i<30*p;i++) flake(i*89%width,(i*73+t*70)%400,5);
         break;
-      case "balance":
-        local(head.x,Math.max(40,head.y-32),Math.atan2(shoulders[1].y-shoulders[0].y,shoulders[1].x-shoulders[0].x),()=>{
-          poly(gold,-34,0,-40,-31,-17,-16,0,-39,17,-16,40,-31,34,0);
-          dot(0,-12,5,pink,2);
+      }
+      case "balance": {
+        const tilt=Math.atan2(shoulders[1].y-shoulders[0].y,shoulders[1].x-shoulders[0].x);
+        const size=Math.min(72,big*.75);
+        // Keep it on screen when the head is near the top edge.
+        local(head.x,Math.max(size+6,head.y-16),tilt*1.6+(out.holding?0:Math.sin(t*7)*.1),()=>{
+          box(-28,-6,56,8,gold,4,3);
+          prop(star,0,-4-size*.47,size);
         });
         break;
-      case "beat":
-        for(const foot of feet){
-          box(foot.x-28,floor,56,15,s.green?mint:gold);
-          dot(foot.x,foot.y,9,s.green?mint:gold,3);
-        }
-        box(middle-side-42,155,84,75,s.green?mint:gold,15);
-        type(s.green?"GO!":"WAIT",middle-side,194,25,ink);
+      }
+      case "beat": {
+        for(const foot of feet) box(foot.x-28,floor,56,15,s.green?mint:gold);
+        const x=middle+side, hop=s.green?Math.abs(Math.sin(t*6))*16:0;
+        box(x-46,236,92,98,ink,10); dot(x,296,27,s.green?pink:"#4b4673",4); dot(x,296,10+hop*.4,milk); dot(x,253,8,gold,3);
+        prop(star,x,236-big*.42-hop,big*.9,s.green?Math.sin(t*6)*.16:0);
+        box(middle-side-46,150,92,80,s.green?mint:pink,15);
+        type(s.green?"GO!":"WAIT",middle-side,192,27,ink);
         break;
-      case "race":
-        for(const f of feet) box(f.x-20,f.y-9,40,17,pink);
-        box(0,351,width,46,ink,0,0);
-        type("🐌",27+(width-54)*Math.min(1,s.elapsed/game.seconds),374,32);
-        topic(27+(width-54)*p,349,16);
+      }
+      case "race": {
+        box(0,346,width,54,ink,0,0);
+        for(let i=-1;i<width/60+1;i++) box(i*60-(t*50)%60,371,32,5,milk,2,0);
+        for(let i=0;i<8;i++) box(width-26+(i%2)*9,346+Math.floor(i/2)*13.5,9,13.5,milk,0,0);
+        const run=width-90;
+        snail(40+run*Math.min(1,s.elapsed/game.seconds),372);
+        prop(star,40+run*p,338-Math.abs(Math.sin(t*9))*5,big*.72,kick*-.15);
         break;
-      case "charge":
-        for(const [i,a] of shoulders.entries()){
-          const x=middle+(i?side:-side);
-          line(a,{x,y:202},gold,6);
-          dot(a.x,a.y,11,blue,3);
-          box(x-26,127,52,150,ink);
-          box(x-12,116,24,12,milk,2);
-          if(p) box(x-19,270-136*p,38,136*p,mint,4,0);
-          type("⚡",x,204,37);
-        }
+      }
+      case "charge": {
+        const cell=middle-side, x=middle+side;
+        line(shoulders[0],{x:cell,y:170},gold,6); line(shoulders[1],{x,y:200},gold,6);
+        for(const a of shoulders) dot(a.x,a.y,11,blue,3);
+        box(cell-12,150,24,12,milk,2); box(cell-28,161,56,150,ink);
+        if(p>.02) box(cell-20,303-134*p,40,134*p,p<.3?pink:mint,4,0);
+        bolt(cell,236,1.1);
+        for(let i=0;i<10;i++) if(p>.05) local(x,222,i*Math.PI/5+t*.4,()=>box(big*.56,-4,10+p*26,8,gold,3,3));
+        prop(star,x,222,big*(.9+.2*p),0,.4+.6*p);
         break;
+      }
     }
     if(!reduce && age<.55){
       for(let i=0;i<26;i++){

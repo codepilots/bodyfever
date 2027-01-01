@@ -68,6 +68,8 @@ body:has(.on-air) { overflow:hidden }
 @container (aspect-ratio < 1) {
   #story:not(:empty) { max-width:97%; font-size:3.5cqw; top:11.2%; max-height:8%; overflow:auto; pointer-events:auto }
 }
+#front-picture { display:block; width:100%; max-width:640px; height:auto; margin:12px auto; border:3px solid #171710 }
+#front-picture[hidden] { display:none }
 #edition a { color:#44307a }
 #edition summary { cursor:pointer; font-weight:bold; margin-top:1rem }
 #transcript { line-height:1.55; padding-left:22px }

@@ -5,7 +5,7 @@ export function lineup(show) {
   const spare=["march-on-the-spot","biceps-curls","shoulder-rolls","calf-raises",
     "mini-squats","sideways-bend","knee-lifts"].filter(id=>!show.games.some(g=>g.move===id));
   return [...show.games,...spare.slice(0,2).map((move,i)=>({
-    key:"boss",title:"Stop the press",actor:{icon:"📰"},seconds:7,
+    key:"boss",title:"Stop the press",backdrop:show.press,seconds:7,
     speed:3,move,target:2,topic:"Boss • "+(i+1)+"/2",goal:"Jam the headline machine",
     success:i?"Press stopped!":"One gear left!",failure:"The printer eats your lunch."
   }))];
@@ -61,13 +61,13 @@ const stories={
   beat:["Give this story a beat!", "Right on beat!", "The drummer got lost."],
   race:["Beat the snail to the newsroom!", "First with the news!", "Scooped by a snail!"],
   charge:["Power the newsroom!", "We're live!", "Lights out!"],
-  stack:["Stack the morning edition!", "A towering story!", "Mind the syrup!"],
+  stack:["Stack the morning edition!", "A towering story!", "Timber!"],
   boss:["Stop the headline machine!", "Gear stopped!", "The press rolls on!"]
 };
 
 // Topic matches give the same mechanic a different joke on different days.
 const specials=[
-  ["launch",/\b(grapes?|fruit|berries)\b/i,["Send the fruit into orbit!", "Fruit in space!", "Fruit salad on the runway!"],"🍇"],
+  ["launch",/\b(grapes?|fruit|berries)\b/i,["Send the fruit into orbit!", "Fruit in space!", "Fruit salad on the runway!"]],
   ["beat",/\b(pop group|band|dance|music|song|steps)\b/i,["Join the band and keep the beat!", "Encore!", "The band missed the bus!"]],
   ["stack",/\b(dickens|writer|novel|book|author)\b/i,["Stack a pancake per chapter!", "A bestseller!", "A sticky ending!"]],
   ["freeze",/\b(midnight|new year|countdown)\b/i,["Freeze the clock before midnight!", "Midnight can wait!", "Too late. Happy New Year!"]],
@@ -76,9 +76,10 @@ const specials=[
 
 export function bulletin(game,summary=""){
   const special=specials.find(([key,pattern])=>key===game.key && pattern.test(summary));
-  const [challenge,success,failure]=special?.[2] ?? stories[game.key];
+  // The director writes its own lines. The rest are for a show made without Gemini.
+  const [challenge,success,failure]=game.lines ?? special?.[2] ?? stories[game.key];
   const finish=MOVES[game.move].hold?"Relax. ":game.key==="dodge"?"Stand up. ":"";
   const win=finish+success, miss=finish+failure;
   const text=[summary,challenge,announcement(game)].filter(Boolean).join(" ");
-  return {text,challenge,win,miss,icon:special?.[3]};
+  return {text,challenge,win,miss};
 }

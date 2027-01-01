@@ -62,9 +62,14 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **Package:** `@vladmandic/face-api` `1.7.15` (bundles TensorFlow.js, Apache-2.0), loaded from jsDelivr. **Licence:** MIT.
 - **Model:** its `age_gender_model` (about 430 KB). **Role:** guesses which avatar body to start with, on the device; only the gender output is used, nothing is stored or sent, and the player can override it. It can be wrong.
 
+### Profanity list
+
+- **Source:** <https://github.com/dsojevic/profanity-list> (words only), © 2021 David Sojevic. **Licence:** MIT; the full notice is in `data/profanity.json`.
+- **Role:** keeps swearing and slurs out of topics and generated text. The topic stop list in `data/stoplist.json` is ours, grouped after the published GARM brand-safety categories.
+
 ### Gemini API (Google)
 
-- **What it is:** runtime generation of microgame parameters from today's news (called server-side; the API key never ships in browser code).
+- **What it is:** an agent that builds the daily show from today's news: it screens topics, picks game templates, writes the lines and draws the props and backdrops (called server-side; the API key never ships in browser code). The drawings in `data/library.json` were also made by Gemini through this project's own tools.
 - Gemini 3.8 Flash-Lite TTS reads the server-selected movement instructions and Wikipedia summaries with the Kore voice. Browser speech synthesis provides fallback playback.
 - **Terms:** Google APIs Terms of Service / Gemini API terms — <https://ai.google.dev/gemini-api/terms>.
 

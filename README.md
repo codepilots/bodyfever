@@ -60,7 +60,14 @@ MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licenc
 
 Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that variable on the server. Keep it out of browser code. Serve the Node function at `GET /api/daily` alongside the static client. Both local start commands include it.
 
-Gemini 3.6 Flash directs five games at runtime. The server supplies filtered Wikipedia Current events snippets and recent Wikimedia pageview titles. Gemini chooses a source label, news theme, compatible rule and move, speed and target for each game. The server validates the entire selection, rejects repeats and joins it to local characters, props and outcomes. No camera data is sent. Editions are cached per process by UTC day. Missing keys, unavailable feeds or rejected responses produce a labelled rotating local edition.
+Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs the newsroom as an agent loop (`api/newsroom.js`):
+
+1. Topics come from Wikipedia. Word lists (`data/stoplist.json`, `data/profanity.json`) remove unsuitable ones, living people are left out, and Gemini then screens the rest by meaning.
+2. The director calls tools: `get_headlines`, `list_templates`, `search_library`, `draw_art`, `add_game`, `remove_game` and `publish`. It picks a game template whose action suits each story, writes the lines, and chooses a prop and a backdrop.
+3. If nothing in the art library fits, `draw_art` asks Gemini to draw it as a short list of flat shapes in the house style (`api/style.js`). The director is shown a picture of the result and can ask for another.
+4. Every tool checks its input, and refusals go back to the director to fix. Model output is only ever data and is never executed.
+
+The art library is `data/library.json` (shipped, drawn by Gemini and checked by eye) plus new drawings from published shows in the ignored `.cache/library/`. Shows are saved per UTC day, and the local server prepares them before anyone asks. No camera data is sent. Without a key, or if the loop fails, the game plays a labelled local edition with shipped art.
 
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 

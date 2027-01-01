@@ -1,6 +1,6 @@
 // Local HTTPS static server for testing the webcam app from other devices.
 // No dependencies; needs the `openssl` command to make a self-signed certificate.
-import daily from '../api/daily.js';
+import daily, { currentShow } from '../api/daily.js';
 import speech from "../api/speech.js";
 import { createServer as httpServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -64,6 +64,13 @@ async function handle(req, res) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');
   }
+}
+
+// Build each day's show before anyone asks for it. Repeat calls are free once it is made.
+if (process.env.GEMINI_API_KEY) {
+  const prepare = () => currentShow().catch(() => {});
+  prepare();
+  setInterval(prepare, 600000).unref();
 }
 
 if (local) httpServer(handle).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));

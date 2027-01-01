@@ -11,7 +11,7 @@ test("a live programme is made once a day; a fallback is never saved", async () 
   const dir = pathToFileURL(folder + "/");
   let calls = 0;
   let live = false;
-  const make = async (day) => ({day, live, games: Array(5).fill({n: ++calls})});
+  const make = async (day) => ({version: 2, day, live, games: Array(5).fill({n: ++calls})});
   const get = (day) => cachedProgramme(day, "unused", {dir, make});
   try {
     await get("2027-01-01");

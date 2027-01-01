@@ -1,6 +1,7 @@
 import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {createGuide,directions} from "./guidance.js";
 import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
+import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createMoveDetector} from "./detectors.js";
@@ -148,7 +149,6 @@ function next(now){
   el("timebar").style.transform="scaleX(1)";
   game.introUntil=now+1200;
   game.script=show.narration[results.length];
-  if(game.script.icon) game.actor={...game.actor,icon:game.script.icon};
   speak(results.length);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
@@ -168,6 +168,26 @@ function next(now){
     (results.length+1)+"/5 • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
 }
 
+// The lead story's own set and prop, printed as the front-page picture.
+function frontPage({prop,backdrop}){
+  const canvas=el("front-picture"), c=canvas.getContext("2d"), k=canvas.width/160;
+  canvas.hidden=!(prop && backdrop);
+  if(canvas.hidden) return;
+  canvas.setAttribute("aria-label",prop.name+" at the "+backdrop.name);
+  const sky=c.createLinearGradient(0,0,0,FLOOR*k);
+  sky.addColorStop(0,COLORS[backdrop.art.sky]);
+  sky.addColorStop(1,COLORS[backdrop.art.horizon]);
+  c.fillStyle=sky;
+  c.fillRect(0,0,canvas.width,canvas.height);
+  c.fillStyle=COLORS[backdrop.art.floor];
+  c.fillRect(0,FLOOR*k,canvas.width,canvas.height);
+  c.save(); c.scale(k,k);
+  paintArt(c,backdrop.art,"backdrop");
+  c.translate(50,32); c.scale(.6,.6);
+  paintArt(c,prop.art,"prop");
+  c.restore();
+}
+
 function paper(){
   controls(false);
   strip.hidden=true;
@@ -177,7 +197,8 @@ function paper(){
   text("dateline",show.day+" • "+(show.live?"Daily":"Local")+" edition • "+wins.length+"/5 wins");
   text("headline",boss?"Local hero breaks the news machine":wins.length?
     best.title+" steals the show":"Underdog demands a recount");
-  text("byline",best.actor.icon+" Witnesses report "+best.actor.name+" at the scene. "+
+  frontPage(best);
+  text("byline","“"+(wins[0]?best.script.win:best.script.miss).replace(/^(Relax|Stand up)\. /,"")+"” say witnesses. "+
     (boss?"Both boss gears stopped.":"The boss prints another edition."));
   el("scores").replaceChildren(...results.slice(0,5).map(({game,won})=>{
     const item=document.createElement("li");
