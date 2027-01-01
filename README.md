@@ -34,6 +34,7 @@ No build step — plain ES modules served statically. Camera access requires `ht
 npm start          # python3 -m http.server 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
+npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
 ```
 
 What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → squat rep counter (hip–knee–ankle angle, hysteresis, visibility gate) → HUD with rep count and live knee angle.
