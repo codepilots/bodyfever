@@ -58,6 +58,19 @@
             <button id="repeat" type="button" disabled>Repeat</button>
             <button id="exit-show" type="button">Exit show</button>
           </div>
+          <section id="audio-setup" hidden aria-label="Prepare show audio">
+            <div class="audio-card">
+              <p class="audio-kicker">BODYFEVER · DAILY SHOW</p>
+              <h2 id="audio-title">Preparing today's show</h2>
+              <p id="audio-status" role="status">Getting the headlines…</p>
+              <progress id="audio-progress" aria-label="Speech preparation"></progress>
+              <p id="audio-note">The full show downloads to your device before the first round.</p>
+              <div class="audio-actions">
+                <button id="audio-start" type="button" hidden>START SHOW</button>
+                <button id="audio-retry" type="button" hidden>RETRY MISSING AUDIO</button>
+              </div>
+            </div>
+          </section>
           <div id="scene" hidden>
             <div id="strap"><b id="number"></b><strong id="game-name"></strong><b id="clock"></b></div>
             <div id="timebar"></div>

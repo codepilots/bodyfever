@@ -1,6 +1,6 @@
 import {bulletin,exerciseName,lineup,instruction} from "./broadcast-script.js";
-import {createGuide,stepDirections} from "./guidance.js";
-import {warmCue,guideCue,endGuide,unlock,prepare,speak,speaking,silence,warmingUp} from "./narrator.js";
+import {createGuide,directions} from "./guidance.js";
+import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
 import {createMoveDetector} from "./detectors.js";
@@ -34,6 +34,7 @@ function controls(active){
   if(active) unlock();
   else silence();
   frame=null;
+  el("audio-setup").hidden=!active;
   if(active) stage.requestFullscreen?.().catch(()=>{});
   else if(document.fullscreenElement===stage) document.exitFullscreen().catch(()=>{});
   stage.classList.toggle("on-air",active);
@@ -53,6 +54,14 @@ button.onclick=async()=>{
   }
   controls(true);
   queue=null;
+  game=null;
+  waiting=Infinity;
+  el("audio-start").hidden=true;
+  el("audio-retry").hidden=true;
+  el("audio-progress").removeAttribute("value");
+  text("audio-title","Preparing today's show");
+  text("audio-status","Getting the headlines…");
+  text("audio-note","The full show downloads to your device before the first round.");
   el("edition").hidden=true;
   strip.hidden=false;
   text("ticker","Checking the newsroom…");
@@ -73,16 +82,58 @@ button.onclick=async()=>{
       const line=show.narration?.[i];
       return line?.challenge ? line : bulletin(round,show.live && i<5?round.topic:"");
     });
-    prepare(show.narration,show.cues,queue.map(stepDirections));
-    text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day+" • Good evening. The news has escaped. Catch it!");
-    text("cue","GET READY");
-    text("detail","Five rounds + boss");
-    waiting=performance.now()+2500;
-    game=null;
+    // Include framing, every movement step, and both endings for every round.
+    const texts=new Set(queue.flatMap((round,i)=>[
+      ...directions(round),show.narration[i].win,show.narration[i].miss
+    ]));
+    const supplied=new Map((show.cues ?? []).map(clip=>[clip.text,clip]));
+    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}));
+    text("ticker",(show.live?"LIVE TOPICS":"LOCAL EDITION")+" • "+show.day);
+    await prepareAudio(current);
   } catch {
     if(current.signal.aborted) return;
     controls(false);
     text("ticker","Newsroom offline. Retry the show or play a practice move.");
+  }
+};
+
+async function prepareAudio(current){
+  el("audio-start").hidden=true;
+  el("audio-retry").hidden=true;
+  text("audio-title","Loading speech");
+  text("audio-note","First-time clips may take a moment to generate. Cached shows load faster.");
+  const result=await preload(({completed,total,missing})=>{
+    if(current!==request || current.signal.aborted) return;
+    el("audio-progress").max=total;
+    el("audio-progress").value=completed;
+    text("audio-status",`${completed-missing} / ${total} clips ready`+
+      (missing?` · ${missing} unavailable so far`:""));
+  });
+  if(current!==request || current.signal.aborted || result.aborted) return;
+  text("audio-title",result.missing?"Some speech is unavailable":"Ready to play!");
+  const fallback=Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  text("audio-note",result.missing
+    ?fallback?"Retry the missing clips, or start with your device’s voice for those lines."
+      :"Retry the missing clips, or start with on-screen instructions for those lines."
+    :"All speech is downloaded and decoded. Tap start when you're ready.");
+  text("audio-start",result.missing?(fallback?"START WITH DEVICE VOICE":"START WITH MISSING AUDIO"):"START SHOW");
+  el("audio-start").hidden=false;
+  el("audio-retry").hidden=!result.missing;
+}
+
+el("audio-retry").onclick=()=>prepareAudio(request);
+el("audio-start").onclick=async()=>{
+  const current=request;
+  el("audio-start").disabled=true;
+  try {
+    await resumeAudio();
+    if(current!==request || current.signal.aborted) return;
+    el("audio-setup").hidden=true;
+    waiting=performance.now();
+    game=null;
+    text("cue","GET READY");
+  } finally {
+    el("audio-start").disabled=false;
   }
 };
 
@@ -164,14 +215,12 @@ export function broadcast(pose,now){
   if(!playing || !queue || now<waiting) return;
   if(!game){
     if(speaking()) return;
-    if(!results.length && now<waiting+3000 && warmingUp()) return;
     next(now);
     if(!playing) { queue=null; return; }
   }
   if(game.introUntil){
     if(now<game.introUntil || speaking()) return;
     game.introUntil=0;
-    warmCue(game.script.win);
     endGuide();
   }
   const out=detector.update(pose,now);
