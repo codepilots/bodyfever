@@ -161,7 +161,7 @@ export function playfield(canvas,props){
         const holding={x:hip.x,y:Math.min(mid(...hands).y,hip.y-8)};
         // Where the nth object sits in each place. Sources are on the left, destinations on the right.
         const spot=(place,n,way)=>{
-          const x=middle+way*gap, row=(n-(game.target-1)/2)*size*.55;
+          const x=middle+way*gap, row=(n-(game.target-1)/2)*size*Math.min(.55,1.1/(game.target-1));
           if(place==="hands") return holding;
           if(place==="pile") return {x:x+(n%2?5:-4),y:floor-size*.42-n*size*.66};
           if(place==="box") return {x:x+(n%2?15:-13),y:floor-size*.72-(n>1?size*.3:0)};
@@ -169,7 +169,7 @@ export function playfield(canvas,props){
           return {x:x+row,y:(place==="shelf"?shelf:table)-size*.46};
         };
         const furniture=(place,way)=>{
-          const x=middle+way*gap, w=size*(.9+game.target*.42);
+          const x=middle+way*gap, w=size*(.9+Math.min(3,game.target)*.42);
           if(place==="shelf"){
             for(const i of [-1,1]) poly(gold,x+i*w*.3-5,shelf+8,x+i*w*.3+5,shelf+8,x+i*w*.3,shelf+32);
             box(x-w/2,shelf,w,13,"#8a4b2a",4,4);
@@ -219,14 +219,14 @@ export function playfield(canvas,props){
       }
       case "boss":
         for(const [i,a] of hands.entries()){
-          const x=middle+(i?side:-side);
+          const x=middle+(i?side:-side), fixed=count>=game.target*(i+1)/2;
           line(a,{x,y:157},gold,7);
           dot(a.x,a.y,13,pink,4);
           local(x,157,(i?1:-1)*t*3,()=>{
             for(let j=0;j<8;j++) local(0,0,j*Math.PI/4,()=>box(-9,-52,18,30,blue));
-            dot(0,0,39,count>i?mint:blue,5);
+            dot(0,0,39,fixed?mint:blue,5);
           });
-          type(count>i?"✓":"!",x,157,40,ink);
+          type(fixed?"✓":"!",x,157,40,ink);
         }
         break;
       case "dodge": {

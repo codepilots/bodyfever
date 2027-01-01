@@ -84,4 +84,6 @@ Serve both `GET /api/daily?feed=…` and `GET /api/speech?id=…&feed=…` with 
 
 Open **Settings** to choose Mixed news, Current events, Trending on Wikipedia, Science & technology, Sport, or Culture & entertainment. Subject feeds filter the titles and descriptions from the same Wikimedia sources before the newsroom selects games. Each feed has a separate saved daily edition. If the selected feed lacks five suitable stories or generation fails, the loading screen identifies the local fallback.
 
-The news feed, avatar appearance, sound, camera, camera shape and zoom, practice move and practice mode are saved in browser local storage. Camera IDs and appearance choices stay on the device. The game's speech cache is shared across editions by clip content.
+**Reps per round** sets every target in the daily show, including the boss, from 2 to 5. Hold rounds use the same number of seconds. Rounds get longer to fit, up to 15 seconds. The games stay the same, but introductions that state a new target are recorded the first time they are needed.
+
+The news feed, reps per round, avatar appearance, sound, camera, camera shape and zoom, practice move and practice mode are saved in browser local storage. Camera IDs and appearance choices stay on the device. The game's speech cache is shared across editions by clip content.

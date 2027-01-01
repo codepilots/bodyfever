@@ -2,7 +2,7 @@ import {newsFeed} from "../src/news-feeds.js";
 import {selectTopics} from "./news-feeds.js";
 import {directions} from "../src/guidance.js";
 import {clipId} from "./speech.js";
-import {bulletin,lineup} from "../src/broadcast-script.js";
+import {bulletin,lineup,repsChoice} from "../src/broadcast-script.js";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import {direct} from "./newsroom.js";
 import {openLibrary} from "./library.js";
@@ -148,23 +148,25 @@ export async function narrate(show) {
 // Coalesce concurrent requests and retry failed editions after 15 minutes.
 const log=message=>console.log("newsroom: "+message);
 const cache=new Map();
-export async function currentShow(requestedFeed) {
-  const feed=newsFeed(requestedFeed);
+export async function currentShow(requestedFeed,requestedReps) {
+  const feed=newsFeed(requestedFeed), reps=repsChoice(requestedReps);
   const day=new Date().toISOString().slice(0,10);
   let entry=cache.get(feed);
   if(entry?.day!==day || Date.now()>=entry.retry) {
-    entry={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log,feed}).then(narrate)};
+    entry={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY,{log,feed}),narrated:new Map()};
     cache.set(feed,entry);
   }
-  const show=await entry.promise;
+  // Every choice of reps shares one programme. Only the script changes.
+  if(!entry.narrated.has(reps)) entry.narrated.set(reps,entry.promise.then(show=>narrate({...show,reps})));
+  const show=await entry.narrated.get(reps);
   if(!show.live && entry.retry===Infinity) entry.retry=Date.now()+900000;
   return show;
 }
 
 export default async function daily(req,res) {
   if(req.method!=="GET") return res.writeHead(405).end();
-  const feed=new URL(req.url,"http://localhost").searchParams.get("feed");
-  const show=await currentShow(feed);
+  const params=new URL(req.url,"http://localhost").searchParams;
+  const show=await currentShow(params.get("feed"),params.get("reps"));
   res.writeHead(200,{"Content-Type":"application/json","Cache-Control":"public, max-age=60, s-maxage=300"});
   res.end(JSON.stringify(show));
 }

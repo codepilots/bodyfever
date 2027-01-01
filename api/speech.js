@@ -86,8 +86,8 @@ export async function listen(audio,key){
 /** True if two lines sound alike. Small slips in listening ("bent" for "bend") are fine. */
 export function alike(a,b){
   if(/pause/i.test(b) && !/pause/i.test(a)) return false; // It read the pause tag aloud.
-  const digits={1:"one",2:"two",3:"three"};
-  const [x,y]=[a,b].map(s=>s.toLowerCase().replace(/[123]/g,n=>digits[n]).replace(/[^a-z0-9]/g,""));
+  const digits={1:"one",2:"two",3:"three",4:"four",5:"five"};
+  const [x,y]=[a,b].map(s=>s.toLowerCase().replace(/[1-5]/g,n=>digits[n]).replace(/[^a-z0-9]/g,""));
   let row=Array.from({length:y.length+1},(_,j)=>j);
   for(let i=1;i<=x.length;i++){
     const next=[i];
@@ -247,7 +247,7 @@ export default async function speech(req,res){
   try {
     // Never synthesize client-supplied text.
     const {currentShow}=await import("./daily.js");
-    const show=await currentShow(params.get("feed"));
+    const show=await currentShow(params.get("feed"),params.get("reps"));
     const clip=[...show.narration,...show.cues].find(c=>c.id===id);
     if(!clip) return res.writeHead(404).end();
     await prepareSpeech(show,process.env.GEMINI_API_KEY);

@@ -66,6 +66,8 @@ function updateFeed(){
 }
 feedSelect.addEventListener("change",updateFeed);
 updateFeed();
+$("reps-select").value=saved.reps;
+$("reps-select").addEventListener("change",()=>saveSettings({reps:$("reps-select").value}));
 $("open-settings").onclick=()=>settingsDialog.showModal();
 $("close-settings").onclick=()=>settingsDialog.close();
 $("open-credits").onclick=()=>$("credits-screen").showModal();

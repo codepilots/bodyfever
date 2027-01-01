@@ -1,5 +1,14 @@
 import {MOVES} from "./moves.js";
 
+/** The player's reps per round, or 0 to keep the numbers the show picked. */
+export function repsChoice(value){
+  const reps=Number(value);
+  return [2,3,4,5].includes(reps)?reps:0;
+}
+// Extra reps get extra time, up to the 15 seconds a microgame may last.
+const withReps=(game,reps)=>reps
+  ?{...game,target:reps,seconds:Math.min(15,game.seconds+3*Math.max(0,reps-game.target))}:game;
+
 // The server and browser share the same running order, including both boss moves.
 export function lineup(show) {
   const spare=["march-on-the-spot","biceps-curls","shoulder-rolls","calf-raises",
@@ -8,7 +17,7 @@ export function lineup(show) {
     key:"boss",title:"Stop the press",backdrop:show.press,seconds:7,
     speed:3,move,target:2,topic:"Boss • "+(i+1)+"/2",goal:"Jam the headline machine",
     success:i?"Press stopped!":"One gear left!",failure:"The printer eats your lunch."
-  }))];
+  }))].map(game=>withReps(game,repsChoice(show.reps)));
 }
 
 const actions={

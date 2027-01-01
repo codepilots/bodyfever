@@ -74,11 +74,11 @@ button.onclick=async()=>{
   el("scene").hidden=true;
   text("detail","Tuning in…");
   const current=request=new AbortController();
-  const feed=settings().feed;
+  const {feed,reps}=settings();
   const feedLabel=NEWS_FEEDS[feed];
   text("audio-title","Preparing "+feedLabel);
   try {
-    const response=await fetch("/api/daily?"+new URLSearchParams({feed}),{signal:current.signal});
+    const response=await fetch("/api/daily?"+new URLSearchParams({feed,reps}),{signal:current.signal});
     if(!response.ok) throw Error();
     show=await response.json();
     if(current!==request || current.signal.aborted) return;
@@ -93,7 +93,7 @@ button.onclick=async()=>{
       ...directions(round),show.narration[i].win,show.narration[i].miss
     ]));
     const supplied=new Map((show.cues ?? []).map(clip=>[clip.text,clip]));
-    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}),feed);
+    prepare(show.narration,[...texts].map(text=>supplied.get(text) ?? {text}),feed,reps);
     text("ticker",(show.live?feedLabel:"LOCAL EDITION · "+feedLabel+" unavailable")+" • "+show.day);
     await prepareAudio(current);
   } catch {
