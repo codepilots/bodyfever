@@ -1,6 +1,7 @@
 // Local HTTPS static server for testing the webcam app from other devices.
 // No dependencies; needs the `openssl` command to make a self-signed certificate.
 import daily, { currentShow } from '../api/daily.js';
+import shows from "../api/shows.js";
 import speech, { prepareSpeech } from "../api/speech.js";
 import { createServer as httpServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -49,6 +50,7 @@ async function handle(req, res) {
   try {
     const path = decodeURIComponent(new URL(req.url, 'https://localhost').pathname);
     if (path === '/api/daily') return await daily(req, res);
+    if (path === '/api/shows') return await shows(req, res);
     if (path === '/api/speech') return await speech(req, res);
     const file = resolve(root, `.${path.endsWith('/') ? `${path}index.html` : path}`);
     // Never serve dotfiles (.git, .env, .certs) or anything outside the project.

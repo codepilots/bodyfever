@@ -92,7 +92,7 @@ const line=(value,most,name)=>{
 };
 
 /** The tools' side of the loop: today's working state, with every rule enforced. */
-export function desk({headlines,library,artist}) {
+export function desk({headlines,library,artist,size=GAMES}) {
   const games=new Map(), drawn=new Map();
   let drawings=0, published=false;
   const find=(id,type)=>{
@@ -125,7 +125,7 @@ export function desk({headlines,library,artist}) {
       const topic=headlines[row.headline-1]?.topic;
       if(!topic) fail("headline must be a topic number.");
       const others=[...games.values()].filter(g=>g.topic!==topic);
-      if(others.length>=GAMES) throw Error("The show is full. Publish, or remove a game first.");
+      if(others.length>=size) throw Error("The show is full. Publish, or remove a game first.");
       const moves=Object.hasOwn(recipes,row.template)?recipes[row.template]:null;
       if(!moves) fail("There is no such template.");
       else {
@@ -151,11 +151,11 @@ export function desk({headlines,library,artist}) {
       if(problems.length) throw Error(problems.join(" "));
       games.set(topic,{topic,key:row.template,move:row.move,...(row.template==="carry" && {route:row.route}),
         speed:row.speed,target:row.target,title,lines,prop,backdrop});
-      return {games_so_far:[...games.values()].map(g=>`${g.topic}: ${g.key}, ${g.move}`),needed:GAMES-games.size};
+      return {games_so_far:[...games.values()].map(g=>`${g.topic}: ${g.key}, ${g.move}`),needed:size-games.size};
     },
     remove_game({headline}){ games.delete(headlines[headline-1]?.topic); return {games:games.size}; },
     publish(){
-      if(games.size!==GAMES) throw Error(`The show has ${games.size} games and needs ${GAMES}. Add: ${GAMES-games.size}. If one story keeps failing, pick a different story and template.`);
+      if(games.size!==size) throw Error(`The show has ${games.size} games and needs ${size}. Add: ${size-games.size}. If one story keeps failing, pick a different story and template.`);
       published=true;
       return {published};
     },
@@ -192,15 +192,16 @@ export async function screen(key,headlines,options) {
   return headlines.filter((_,i)=>!marked.includes(i+1));
 }
 
-/** Screen the topics, then run the loop. A director that gets stuck is replaced once. */
-export async function direct({key,headlines,library,log=()=>{},options={}}) {
+/** Screen the topics, then run the loop. On a thin day, `spare` past games can stand in for news. A director that gets stuck is replaced once. */
+export async function direct({key,headlines,library,spare=0,log=()=>{},options={}}) {
   const signal=AbortSignal.timeout(LIMIT.milliseconds);
   const before=headlines.length;
   headlines=await screen(key,headlines,{signal,...options});
   log(`0. screened ${before} topics, kept ${headlines.length}`);
-  if(headlines.length<GAMES) throw Error("Too few suitable topics");
+  const size=Math.min(GAMES,headlines.length);
+  if(!size || size+spare<GAMES) throw Error("Too few suitable topics");
   for(let attempt=1;;attempt++){
-    try { return await build({key,headlines,library,log,options,signal}); }
+    try { return await build({key,headlines,library,size,log,options,signal}); }
     catch(error) {
       if(attempt===2 || signal.aborted) throw error;
       log("starting again: "+error.message);
@@ -208,10 +209,10 @@ export async function direct({key,headlines,library,log=()=>{},options={}}) {
   }
 }
 
-/** The loop itself. Resolves to five games, or throws if the show could not be finished. */
-async function build({key,headlines,library,log,options,signal}) {
-  const room=desk({headlines,library,artist:(type,subject)=>draw(key,type,subject,{signal,...options})});
-  const contents=[{role:"user",parts:[{text:"Build today's show."}]}];
+/** The loop itself. Resolves to a full set of games, or throws if the show could not be finished. */
+async function build({key,headlines,library,size,log,options,signal}) {
+  const room=desk({headlines,library,size,artist:(type,subject)=>draw(key,type,subject,{signal,...options})});
+  const contents=[{role:"user",parts:[{text:"Build today's show."+(size<GAMES?` News is short, so make exactly ${size} game${size>1?"s":""}, not five.`:"")}]}];
   for(let step=1;step<=LIMIT.steps && !room.published;step++){
     const reply=await ask(key,{systemInstruction:{parts:[{text:brief}]},contents,tools,
       toolConfig:{functionCallingConfig:{mode:"ANY"}},generationConfig:{thinkingConfig:{thinkingLevel:"low"}}},{signal,...options});
@@ -229,7 +230,7 @@ async function build({key,headlines,library,log,options,signal}) {
     contents.push({role:"user",parts:[...parts,...pictures]});
   }
   const games=room.games();
-  if(games.length!==GAMES) throw Error("The show was not finished");
+  if(games.length!==size) throw Error("The show was not finished");
   // Only art that made it into a show is worth keeping.
   for(const {prop,backdrop} of games) for(const item of [prop,backdrop]) await library.save(item);
   return games;

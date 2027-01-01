@@ -246,8 +246,9 @@ export default async function speech(req,res){
   if(!/^[a-f0-9]{64}$/.test(id)) return res.writeHead(400).end();
   try {
     // Never synthesize client-supplied text.
-    const {currentShow}=await import("./daily.js");
-    const show=await currentShow(params.get("feed"),params.get("reps"));
+    const {requestedShow}=await import("./daily.js");
+    const show=await requestedShow(params);
+    if(!show) return res.writeHead(404).end();
     const clip=[...show.narration,...show.cues].find(c=>c.id===id);
     if(!clip) return res.writeHead(404).end();
     await prepareSpeech(show,process.env.GEMINI_API_KEY);

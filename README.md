@@ -69,6 +69,8 @@ Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs th
 
 The art library is `data/library.json` (shipped, drawn by Gemini and checked by eye) plus new drawings from published shows in the ignored `.cache/library/`. Shows are saved per UTC day and selected news feed, and the local server prepares the default mixed edition before anyone asks. No camera data is sent. Without a key, or if the loop fails, the game plays a labelled local edition with shipped art.
 
+Saved shows stay in `.cache/` and are reused. When a feed has fewer than five suitable stories, Gemini makes games for the stories there are, and games from previous days fill the gaps with their own art. They are introduced as "From our archive". `GET /api/shows` lists the previous shows, and `GET /api/daily?day=YYYY-MM-DD&feed=…` (with the same `day` on `/api/speech`) serves one again. Past shows only build up on a host with a persistent disk.
+
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 
 ## Spoken show
