@@ -13,21 +13,47 @@ import recipes from "../data/minigames.json" with {type:"json"};
 export const GAMES=5;
 const LIMIT={steps:20,drawings:20,milliseconds:170000};
 
-// What the player sees in each template, and where the story prop goes.
+// What the player sees in each template, and where the story prop goes. Each scene
+// names how the prop is carried by the player's own body, so the director can see
+// the movement is part of the joke, not just a rep counter.
 const scenes={
-  launch:"The prop is strapped to rocket boosters. Every rep fires it higher, into orbit.",
-  press:"The player works a printing press. Every rep prints a front page with the prop on it.",
-  dodge:"The prop flies across the screen at head height, over and over. The player ducks under it.",
-  inflate:"The prop is a balloon. Every rep pumps it up until it is enormous.",
-  smash:"The prop is trapped behind a brick wall. Every rep knocks bricks out to free it.",
-  reel:"The prop is underwater on a fishing line. Every rep hauls it up.",
-  freeze:"The player holds still to freeze the prop in a block of ice.",
-  balance:"The prop is balanced on the player's head. They hold steady so it does not fall.",
+  launch:"The prop is strapped to rocket boosters that ride on the player's feet. Every rep fires it higher, into orbit.",
+  press:"The player works a printing press and the plate comes down with their body. Every rep stamps a front page carrying the prop.",
+  dodge:"The prop flies across the screen at head height, over and over. The player ducks under it and stands back up for the next flash.",
+  inflate:"The prop is a balloon held at the player's hand. Every rep pumps it up until it is enormous.",
+  smash:"The prop is trapped behind a brick wall. Every rep the player throws knocks a brick out to free it.",
+  reel:"The prop is underwater on a fishing line held at the player's hand. Every rep hauls it up.",
+  freeze:"The player holds still to freeze the prop in a block of ice. Any wobble melts it.",
+  balance:"The prop is balanced on the player's head and tilts with them. They hold steady so it does not fall.",
   beat:"The prop dances on a giant speaker. Every rep must land while the sign is green.",
-  race:"The prop races a snail along a track. Every rep moves it forward.",
-  charge:"The player powers up the prop from a battery until it glows. Stop moving and it drains.",
+  race:"The prop races a snail along a track. Every rep the player takes moves it forward.",
+  charge:"The player's shoulders power a battery that charges the prop until it glows. Stop moving and it drains.",
   stack:"The player holds the prop. Squatting or leaning puts it on a pile beside them, and the next one appears in their hands.",
   carry:"The player moves props from one place to another, and each prop travels with their body. Choose the route that tells the story: pack a box, clear a shelf, lay a table.",
+  twist:"The prop is a soggy newspaper. The player twists their body to wring the story dry, drop by drop.",
+  step:"The prop waits on a high shelf. The player climbs to it, lifting their knees or rising on tiptoe.",
+  wave:"The prop rides a wave. The player shuffles side to side to surf it and keep it on the crest.",
+};
+
+// What kinds of stories suit each template. Gemini uses these to map a topic to the
+// template whose action makes the joke, instead of guessing from the label alone.
+const hooks={
+  launch:"going up, launches, space, rockets, rising, taking off, breaking out, new records, breakthroughs",
+  press:"news, printing, publishing, headlines, media, newspapers, gossip, front pages, going to print",
+  dodge:"celebrities, paparazzi, surprises, dodging, avoiding, hiding, close calls, near misses",
+  inflate:"growth, inflation, balloons, exaggeration, big news, hype, going big, blowing up",
+  smash:"breaking news, barriers, obstacles, breakthroughs, smashing records, breaking through, demolition",
+  reel:"fishing, catching, hauling, retrieving, scoops, catches, landing, bringing it in",
+  freeze:"time, pauses, freezing, stopping, moments, frozen, standing still, holding your breath",
+  balance:"balance, stability, crowns, leadership, holding steady, juggling, careful, treading carefully",
+  beat:"music, rhythm, dance, timing, beats, songs, bands, concerts, chart positions",
+  race:"racing, competition, speed, winning, snails, races, sprinting, photo finishes",
+  charge:"energy, power, batteries, charging, powering up, electricity, plugged in, blackouts",
+  stack:"stacking, building, towers, piles, accumulating, collecting, piling up, hoarding",
+  carry:"delivering, carrying, moving, transporting, logistics, delivery, hauling, moving day",
+  twist:"wrapping up, endings, summaries, twisting the tale, squeezing, wringing, squeezing the last drop",
+  step:"promotion, rising, climbing, stepping up, reaching the top, advancing, ladder",
+  wave:"waves, trends, surfing, riding the wave, going with the flow, surf, tides",
 };
 
 const text=(description)=>({type:"string",description});
@@ -52,7 +78,7 @@ const tools=[{functionDeclarations:[
     miss:text("The joke when they miss, 40 characters at most."),
     prop:text("Library or drawing id."),backdrop:text("Library or drawing id."),
     route:{type:"string",enum:["none",...ROUTES],description:"For carry only: where the props go from and to. It must suit the move. Otherwise none."},
-    speed:{type:"integer",enum:[1,2,3]},target:{type:"integer",enum:[2,3],description:"Use 3 for stack and carry, so there is something to see."}}),
+    speed:{type:"integer",enum:[1,2,3]},target:{type:"integer",enum:[2,3],description:"Use 3 for stack, carry and step, so there is something to see."}}),
   declare("remove_game","Take a game out of the show, to replace it.",{headline:{type:"integer"}}),
   declare("publish","Finish the show. It needs exactly five games."),
 ]}];
@@ -61,12 +87,15 @@ const brief=`You are the director of Bodyfever, a silly webcam game show made fr
 Players control each game with their body, and see it from across a room. Build today's show: five games, then publish.
 
 HOW TO WORK
-1. Call get_headlines and list_templates together.
+1. Call get_headlines and list_templates together. Each template lists the kinds of story it suits.
 2. Pick five different, lighthearted topics that suggest an object people can recognise.
-3. For each, choose the template whose ACTION makes a joke about that story. The link must be obvious at once:
-   a New Year grape custom becomes launching grapes into orbit; a famous novelist becomes stacking novels.
+3. For each, choose the template whose ACTION makes a joke about that story. Find the story's verb or object and
+   match it to the template's verb, so the link is obvious at once:
+   a New Year grape custom becomes launching grapes into orbit; a famous novelist becomes stacking novels;
+   a band's single becomes giving it a beat; a celebrity dodging photographers becomes ducking under the prop;
+   a record-breaking jump becomes launching the prop into orbit; a wrap-up story becomes wringing it dry.
    Use each template, move and prop only once in the show. Vary the backdrops. Vary the kinds of movement.
-4. Choose one prop (an object from the story) and one backdrop (where it happens) per game.
+4. Choose one prop (the story's most recognisable object) and one backdrop (where the story happens) per game.
    Call search_library first, and reuse art only when it is really that object or place. Otherwise call draw_art.
    For stack and carry the prop is repeated, so use one single item: a book, not a stack of books.
    Ask for several searches or drawings in the same turn.
@@ -79,6 +108,7 @@ RULES
 - Avoid suffering, politics, tragedy, crime, religion, alcohol and adult content. Never pick a living person as a topic.
 - Props are objects, food, animals or vehicles. Never real people, flags, logos or lettering.
 - challenge speaks to the player and names the prop, using a word from its name. Write like a cheeky game show host, in short, plain words.
+- Use the story's own words and details in the challenge, win and miss lines, so each game feels about that story.
 - State only facts that are in the topic. The jokes are about the game.
 - Never give fitness or health advice.`;
 
@@ -102,7 +132,7 @@ export function desk({headlines,library,artist,size=GAMES}) {
   };
   const actions={
     get_headlines:()=>({topics:headlines.map(({topic,about},i)=>`${i+1}. ${topic}${about?" ("+about+")":""}`)}),
-    list_templates:()=>({templates:Object.entries(recipes).map(([template,moves])=>({template,what_happens:scenes[template],moves,
+    list_templates:()=>({templates:Object.entries(recipes).map(([template,moves])=>({template,what_happens:scenes[template],story_hooks:hooks[template],moves,
       ...(template==="carry" && {routes_for_each_move:Object.fromEntries(moves.map(m=>[m,routesFor(m)]))})}))}),
     search_library({type,query}){
       const found=library.search(type,String(query??""));

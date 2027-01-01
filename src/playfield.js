@@ -8,7 +8,7 @@ const skies=[
   ["#ea5166","#ffd066","#af3e76"],["#241951","#775def","#4430a2"]
 ];
 const palette={launch:3,press:2,inflate:1,dodge:0,smash:2,reel:1,freeze:3,balance:0,
-  beat:3,race:1,charge:0,stack:2,carry:1,boss:3};
+  beat:3,race:1,charge:0,stack:2,carry:1,twist:3,step:2,wave:1,boss:3};
 
 export function playfield(canvas,props){
   let c;
@@ -321,6 +321,40 @@ export function playfield(canvas,props){
         bolt(cell,236,1.1);
         for(let i=0;i<10;i++) if(p>.05) local(x,222,i*Math.PI/5+t*.4,()=>box(big*.56,-4,10+p*26,8,gold,3,3));
         prop(star,x,222,big*(.9+.2*p),0,.4+.6*p);
+        break;
+      }
+      case "twist": {
+        // Wring the story: every twist squeezes another drop out of the soggy prop.
+        const x=middle+side, y=244, twist=p*Math.PI*4;
+        prop(star,x,y,big*.9,twist);
+        if(kick>0) for(let i=0;i<5;i++){
+          const a=i*1.26+twist, r=big*.5+(1-kick)*64;
+          local(x+Math.cos(a)*r,y+Math.sin(a)*r+(1-kick)*34,a,()=>box(-5,-3,10,7,blue,2,2));
+        }
+        // The puddle of squeezed-out news grows with every rep.
+        c.beginPath(); c.ellipse(x,floor,18+count*14,5+count*2,0,0,2*Math.PI); paint("#49e9ffaa",0);
+        break;
+      }
+      case "step": {
+        // The story waits on a high shelf; each step up brings the player closer.
+        const x=middle+side, shelf=128, rise=floor-shelf-54;
+        for(let i=0;i<game.target;i++){
+          const y=floor-(i+1)*rise/game.target;
+          box(x-116+i*22,y,98,14,i<count?mint:"#6b5a8a55",3,3);
+        }
+        prop(star,x,shelf-big*.34,big*.85,p>=1?Math.sin(t*6)*.12:Math.sin(t*2)*.05);
+        box(x-86,shelf,172,12,"#8a4b2a",4,4);
+        if(p>=1) type("REACHED!",x,shelf-58,24,mint);
+        break;
+      }
+      case "wave": {
+        // The story rides the wave, and the player's shuffle carries it along the crest.
+        const x=hip.x, surface=at=>330+Math.sin(at*.03+t*2)*20;
+        c.beginPath(); c.moveTo(0,400);
+        for(let i=0;i<=width+12;i+=12) c.lineTo(i,surface(i));
+        c.lineTo(width+12,400); c.closePath(); c.fillStyle="#2f8df0cc"; c.fill();
+        prop(star,x,surface(x)-big*.34,big*.85,Math.cos(x*.03+t*2)*.3);
+        for(let i=0;i<4;i++) dot(x-54+i*36,surface(x-54+i*36)+4,4,milk);
         break;
       }
     }

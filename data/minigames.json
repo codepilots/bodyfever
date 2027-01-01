@@ -11,5 +11,8 @@
   "race": ["march-on-the-spot", "knee-lifts", "heel-digs"],
   "charge": ["shoulder-rolls", "calf-raises", "biceps-curls"],
   "stack": ["squat", "wide-squat", "sideways-bend"],
-  "carry": ["squat", "knee-bends", "mini-squats", "pull-up", "wide-pull-up", "calf-raises", "sideways-bend"]
+  "carry": ["squat", "knee-bends", "mini-squats", "pull-up", "wide-pull-up", "calf-raises", "sideways-bend"],
+  "twist": ["upper-body-twist", "sideways-bend", "neck-rotation"],
+  "step": ["knee-lifts", "calf-raises"],
+  "wave": ["sideways-walking", "simple-grapevine"]
 }

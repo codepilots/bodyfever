@@ -35,6 +35,9 @@ const actions={
   "pull-up":"Reach up and pull down", "wide-pull-up":"Reach wide and pull down",
   "march-on-the-spot":"Lift and drop alternate feet", "heel-digs":"Tap each heel forward and bring it back",
   "sideways-bend":"Lean to each side and return to the middle",
+  "upper-body-twist":"Twist your shoulders to each side and face front",
+  "neck-rotation":"Look left, then right",
+  "sideways-walking":"Shuffle side to side", "simple-grapevine":"Cross your feet, then step apart",
   "chest-stretch":"Open both arms wide and straighten them", "upper-back-stretch":"Hold hands together out front",
   posture:"Stand tall"
 };
@@ -79,6 +82,9 @@ const stories={
   charge:["Power the newsroom!", "We're live!", "Lights out!"],
   carry:["Deliver the morning edition!", "Special delivery!", "Lost in the post!"],
   stack:["Stack the morning edition!", "A towering story!", "Timber!"],
+  twist:["Wring that story dry!", "Squeezed dry!", "Still soggy."],
+  step:["Step up to the story!", "Reached the top!", "One step short."],
+  wave:["Ride the wave to the top!", "Surf's up!", "Wiped out!"],
   boss:["Stop the headline machine!", "Gear stopped!", "The press rolls on!"]
 };
 
