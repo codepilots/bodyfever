@@ -4,7 +4,7 @@ import {repsChoice,roundsChoice} from "./broadcast-script.js";
 const KEY="bodyfever.settings.v1";
 const defaults={
   feed:"mixed", reps:0, rounds:5, body:"auto", hair:"", hairColor:"#3b2418", skin:"#c68a63",
-  muted:false, camera:"", cameraShape:"auto", zoom:null, practiceMove:"squat", practiceMode:"all", record:false
+  muted:false, camera:"", cameraShape:"auto", zoom:null, practiceMove:"squat", practiceMode:"all", record:false, rotation:"auto", turn:0
 };
 
 function choice(value,allowed,fallback){
@@ -32,7 +32,9 @@ export function normalizeSettings(value={}){
     zoom:typeof value.zoom==="number" && Number.isFinite(value.zoom) && value.zoom>=0?value.zoom:null,
     practiceMove:string(value.practiceMove,defaults.practiceMove),
     practiceMode:choice(value.practiceMode,["all","seated","head"],defaults.practiceMode),
-    record:value.record===true
+    record:value.record===true,
+    rotation:choice(value.rotation,["auto","0","90","180","270"],defaults.rotation),
+    turn:choice(value.turn,[0,90,180,270],defaults.turn) // last one found automatically
   };
 }
 

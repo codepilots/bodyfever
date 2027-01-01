@@ -83,6 +83,11 @@ body {
   pointer-events: none;
 }
 
+/* A turned picture is drawn on the overlay instead. */
+.stage.turned #video {
+  visibility: hidden;
+}
+
 .stage.rear #video,
 .stage.rear #overlay {
   transform: none;

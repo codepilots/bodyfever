@@ -15,14 +15,15 @@ export async function createBodyGuesser() {
   const votes = [];
 
   /** Look at one frame. Returns "female" or "male" once sure, else null. */
-  return async function guess(video, landmarks) {
+  return async function guess(picture, landmarks) {
+    const width = picture.videoWidth ?? picture.width, height = picture.videoHeight ?? picture.height;
     const [nose, left, right] = [landmarks[0], landmarks[7], landmarks[8]];
     if ([nose, left, right].some((l) => (l?.visibility ?? 0) < 0.8)) return null;
-    const size = Math.abs(left.x - right.x) * video.videoWidth * 1.8;
+    const size = Math.abs(left.x - right.x) * width * 1.8;
     if (size < MIN_FACE_PX) return null;
-    const x = nose.x * video.videoWidth - size / 2;
-    const y = nose.y * video.videoHeight - size / 2;
-    crop.getContext("2d").drawImage(video, x, y, size, size, 0, 0, crop.width, crop.height);
+    const x = nose.x * width - size / 2;
+    const y = nose.y * height - size / 2;
+    crop.getContext("2d").drawImage(picture, x, y, size, size, 0, 0, crop.width, crop.height);
     const { gender, genderProbability } = await faceapi.nets.ageGenderNet.predictAgeAndGender(crop);
     votes.push(gender === "female" ? genderProbability : -genderProbability);
     if (votes.length < SAMPLES) return null;

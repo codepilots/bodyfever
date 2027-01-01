@@ -268,7 +268,7 @@ function animate(s,out){
 /** The round being played, or null between rounds. */
 export const currentRound=()=>game?.introUntil?null:game;
 
-export function broadcast(pose,now,landmarks){
+export function broadcast(pose,now,landmarks,picture){
   button.disabled=!stage.classList.contains("live");
   if(!playing || !queue || now<waiting) return;
   if(!game){
@@ -291,8 +291,8 @@ export function broadcast(pose,now,landmarks){
   const unseen=!out.visible && pose && landmarks?framingHint(out.missing,landmarks):"";
   if(help.tip || unseen) text("detail",help.tip || unseen);
   showEffort(s.ready?out:{});
-  closeup.update({id:game.move,move:MOVES[game.move],picture:el("video"),landmarks,out,now,
-    aspect:el("video").videoWidth/el("video").videoHeight,stuck:Boolean(help.tip),mirror:!stage.classList.contains("rear")});
+  closeup.update({id:game.move,move:MOVES[game.move],picture:picture?.source,landmarks,out,now,
+    aspect:picture?.aspect,stuck:Boolean(help.tip),mirror:!stage.classList.contains("rear")});
   if(out.visible && out.tip) game.tried.set(out.tip,(game.tried.get(out.tip) ?? 0)+1);
   if(unseen) game.unseen=(game.unseen ?? 0)+1;
   game.frames=(game.frames ?? 0)+1;

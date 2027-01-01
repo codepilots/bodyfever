@@ -198,6 +198,15 @@
               <option value="4:3">4:3 (often wider on phones)</option>
               <option value="16:9">16:9 (often wider on webcams)</option>
             </select>
+            <label for="camera-rotation">Camera rotation</label>
+            <select id="camera-rotation">
+              <option value="auto">Automatic</option>
+              <option value="0">Not turned</option>
+              <option value="90">Turn picture 90° clockwise</option>
+              <option value="270">Turn picture 90° anticlockwise</option>
+              <option value="180">Turn picture upside down</option>
+            </select>
+            <p class="settings-help" id="rotation-status" role="status"></p>
             <div id="camera-off">
               <p class="settings-help" id="settings-camera-status" role="status">Start the camera to choose a device and zoom.</p>
               <button type="button" id="settings-start">START CAMERA</button>

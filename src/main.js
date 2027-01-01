@@ -14,6 +14,7 @@ import { createCloseup } from "./closeup.js";
 import { createMoveDetector } from "./detectors.js";
 import { createOutbox, createRecorder } from "./recorder.js";
 import { HEAD_AND_SHOULDERS, MOVES, SEATED, isVideo } from "./moves.js";
+import { createTurner, turnPicture } from "./rotation.js";
 import { readPose } from "./signals.js";
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +50,7 @@ const els = {
   cameraField: $("camera-field"),
   cameraSelect: $("camera-select"),
   cameraShape: $("camera-shape"),
+  rotation: $("camera-rotation"),
   cameraOff: $("camera-off"),
   settingsStart: $("settings-start"),
   settingsStatus: $("settings-camera-status"),
@@ -136,6 +138,30 @@ els.next.addEventListener("click", () => {
 });
 els.cameraSelect.addEventListener("change", switchCamera);
 els.cameraShape.value = saved.cameraShape;
+
+// The picture is turned upright before anything else sees it.
+const turner = createTurner({ mode: saved.rotation, start: saved.turn, onChange: (turn) => {
+  saveSettings({ turn });
+  detector.reset();
+  showTurn();
+} });
+const turnedCanvas = document.createElement("canvas");
+const trialCanvas = document.createElement("canvas");
+const blankCanvas = document.createElement("canvas");
+blankCanvas.getContext("2d"); // a canvas needs a context before it can be read
+let picture; // what the player is being tracked in: the video, or a turned copy
+els.rotation.value = saved.rotation;
+els.rotation.addEventListener("change", () => {
+  saveSettings({ rotation: els.rotation.value });
+  turner.set(els.rotation.value, turner.turn);
+  detector.reset();
+  showTurn();
+});
+function showTurn() {
+  const words = { 0: "The picture is not turned.", 90: "The picture is turned 90° clockwise.", 180: "The picture is turned upside down.", 270: "The picture is turned 90° anticlockwise." };
+  $("rotation-status").textContent = words[turner.turn];
+}
+showTurn();
 els.cameraShape.addEventListener("change", () => {
   saveSettings({ cameraShape: els.cameraShape.value });
   if (els.stage.classList.contains("live")) switchCamera();
@@ -171,7 +197,7 @@ function loadAvatar() {
 function tryGuess(landmarks) {
   if (!guessBody || guessedBody || guessing || els.bodySelect.value !== "auto") return;
   guessing = true;
-  guessBody(els.video, landmarks)
+  guessBody(picture, landmarks)
     .then((body) => {
       if (!body) return;
       guessedBody = body;
@@ -367,6 +393,10 @@ async function switchCamera() {
 async function showCameraControls() {
   const track = stream.getVideoTracks()[0];
   const cameraSettings = track.getSettings();
+  // Another camera may be the other way up.
+  const { camera, turn, rotation } = settings();
+  turner.set(rotation, camera === (cameraSettings.deviceId ?? "") ? turn : 0);
+  showTurn();
 
   // Selfie view is mirrored; a rear camera should not be.
   els.stage.classList.toggle("rear", cameraSettings.facingMode === "environment");
@@ -477,15 +507,16 @@ $("record-download").addEventListener("click", () => {
 
 function record(key, info, landmarks, world, out, now) {
   if (!recording) return;
-  const { videoWidth: w, videoHeight: h } = els.video;
-  recorder.add(key, { ...info, aspect: w / h, camera: `${w}x${h}` }, { landmarks, world, out, now });
+  const { width: w, height: h } = els.canvas;
+  recorder.add(key, { ...info, aspect: w / h, camera: `${w}x${h}`, turn: turner.turn }, { landmarks, world, out, now });
 }
 
 let trackedPoints;
 // Match object-fit:contain and the camera mirror while the model loads.
 function cameraAnchors() {
   if (!trackedPoints) return null;
-  const {clientWidth:w,clientHeight:h,videoWidth,videoHeight}=els.video;
+  const {clientWidth:w,clientHeight:h}=els.video;
+  const {width:videoWidth,height:videoHeight}=els.canvas;
   if (!w || !h || !videoWidth || !videoHeight) return null;
   const scale=Math.min(w/videoWidth,h/videoHeight);
   const mirror=els.stage.classList.contains("rear")?1:-1;
@@ -511,26 +542,31 @@ function loop() {
   const canvas = els.canvas;
   if (video.readyState < 2 || video.videoWidth === 0) return;
 
-  if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-  }
+  const ctx = canvas.getContext("2d");
 
-  let result = null;
+  let result = null, landmarks = null;
   if (video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
     try {
-      result = landmarker.detectForVideo(video, performance.now());
+      const turn = turner.next, trial = turn !== turner.turn;
+      const source = turnPicture(video, turn, trial ? trialCanvas : turnedCanvas);
+      result = landmarker.detectForVideo(turner.blank ? blankCanvas : source, performance.now());
+      landmarks = result.landmarks?.[0] ?? null;
+      const sideways = turn % 180 !== 0;
+      const [width, height] = sideways ? [video.videoHeight, video.videoWidth] : [video.videoWidth, video.videoHeight];
+      if (!turner.saw(landmarks, width / height, now)) return; // only trying out a turn
+      picture = source;
+      els.stage.classList.toggle("turned", turn !== 0);
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      ctx.clearRect(0, 0, width, height);
+      // The video element can't be shown as it is, so its turned copy goes under the skeleton.
+      if (turn) ctx.drawImage(source, 0, 0);
     } catch (err) {
       console.error("[bodyfever] detect error", err);
     }
   }
 
-  const ctx = canvas.getContext("2d");
-  if (result) ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   if (!result) return; // same video frame as last time
-  const landmarks = result.landmarks?.[0] ?? null;
   let pose = null;
   if (landmarks) {
     drawSkeleton(landmarks);
@@ -541,7 +577,7 @@ function loop() {
   trackedPoints=landmarks;
   const world = result.worldLandmarks?.[0];
   const game = currentRound();
-  const round = broadcast(pose, performance.now(), landmarks);
+  const round = broadcast(pose, performance.now(), landmarks, { source: picture, aspect: canvas.width / canvas.height });
   if (els.stage.classList.contains("on-air")) {
     updateView(landmarks, world, Boolean(landmarks) && (round?.visible ?? true));
     if (game && round) {
@@ -554,7 +590,7 @@ function loop() {
   const inFrame = Boolean(landmarks) && out.visible;
   updateView(landmarks, result.worldLandmarks?.[0], inFrame || out.done);
   showProgress(out, Boolean(landmarks), landmarks);
-  closeup.update({ id: moveId, move, picture: video, landmarks, out, now, stuck: out.stuck && !out.done,
+  closeup.update({ id: moveId, move, picture, landmarks, out, now, stuck: out.stuck && !out.done,
     aspect: canvas.width / canvas.height, mirror: !els.stage.classList.contains("rear") });
   record(detector, { where: "practice", move: moveId, target: move.target }, landmarks, world, out, now);
   checkCloseUp(landmarks);
