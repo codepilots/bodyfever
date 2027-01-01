@@ -1,0 +1,236 @@
+{
+  "source": "NHS Live Well \u2014 Exercise",
+  "sourceUrl": "https://www.nhs.uk/live-well/exercise/",
+  "licence": "Open Government Licence v3.0",
+  "licenceUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
+  "fetched": "2027-01-01",
+  "note": "Exercise names and links only \u2014 no NHS text is copied. For how to do each exercise, link to the NHS page.",
+  "pages": [
+    {
+      "id": "strength",
+      "title": "Strength exercises",
+      "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/",
+      "reviewed": "2024-02-28",
+      "reviewDue": "2027-02-28",
+      "exercises": [
+        {
+          "id": "sit-to-stand",
+          "name": "Sit-to-stand",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "mini-squats",
+          "name": "Mini-squats",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "calf-raises",
+          "name": "Calf raises",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "sideways-leg-lift",
+          "name": "Sideways leg lift",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "leg-extension",
+          "name": "Leg extension",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "wall-press-up",
+          "name": "Wall press-up",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        },
+        {
+          "id": "biceps-curls",
+          "name": "Biceps curls",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-exercises/"
+        }
+      ]
+    },
+    {
+      "id": "balance",
+      "title": "Balance exercises",
+      "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/",
+      "reviewed": "2023-11-07",
+      "reviewDue": "2026-11-07",
+      "exercises": [
+        {
+          "id": "sideways-walking",
+          "name": "Sideways walking",
+          "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/"
+        },
+        {
+          "id": "simple-grapevine",
+          "name": "Simple grapevine",
+          "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/"
+        },
+        {
+          "id": "heel-to-toe-walk",
+          "name": "Heel-to-toe walk",
+          "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/"
+        },
+        {
+          "id": "one-leg-stand",
+          "name": "One-leg stand",
+          "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/"
+        },
+        {
+          "id": "step-up",
+          "name": "Step-up",
+          "url": "https://www.nhs.uk/live-well/exercise/balance-exercises/"
+        }
+      ]
+    },
+    {
+      "id": "flexibility",
+      "title": "Flexibility exercises",
+      "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/",
+      "reviewed": "2023-11-20",
+      "reviewDue": "2026-11-20",
+      "exercises": [
+        {
+          "id": "neck-rotation",
+          "name": "Neck rotation",
+          "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/"
+        },
+        {
+          "id": "neck-stretch",
+          "name": "Neck stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/"
+        },
+        {
+          "id": "sideways-bend",
+          "name": "Sideways bend",
+          "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/"
+        },
+        {
+          "id": "calf-stretch",
+          "name": "Calf stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/flexibility-exercises/"
+        }
+      ]
+    },
+    {
+      "id": "sitting",
+      "title": "Sitting exercises",
+      "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/",
+      "reviewed": "2024-01-18",
+      "reviewDue": "2027-01-18",
+      "exercises": [
+        {
+          "id": "chest-stretch",
+          "name": "Chest stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/"
+        },
+        {
+          "id": "upper-body-twist",
+          "name": "Upper-body twist",
+          "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/"
+        },
+        {
+          "id": "hip-marching",
+          "name": "Hip marching",
+          "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/"
+        },
+        {
+          "id": "ankle-stretch",
+          "name": "Ankle stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/"
+        },
+        {
+          "id": "neck-rotation",
+          "name": "Neck rotation",
+          "url": "https://www.nhs.uk/live-well/exercise/sitting-exercises/"
+        }
+      ]
+    },
+    {
+      "id": "videos",
+      "title": "Strength and Flex exercise plan: How-to videos",
+      "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/",
+      "reviewed": "2025-05-03",
+      "reviewDue": "2028-05-03",
+      "exercises": [
+        {
+          "id": "warm-up",
+          "name": "Warm-up",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "posture",
+          "name": "Posture",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "standing-press-up",
+          "name": "Standing press-up",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "thigh-stretch",
+          "name": "Thigh stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "squat",
+          "name": "Squat",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "calf-stretch",
+          "name": "Calf stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "chest-stretch",
+          "name": "Chest stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "upper-back-stretch",
+          "name": "Upper back stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "tricep-stretch",
+          "name": "Tricep stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "sit-to-stand",
+          "name": "Sit to stand",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "wide-squat",
+          "name": "Wide squat",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "pull-up",
+          "name": "Pull-up",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "bench-dip",
+          "name": "Bench dip",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "wide-pull-up",
+          "name": "Wide pull-up",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        },
+        {
+          "id": "sit-to-stand-with-calf-raise",
+          "name": "Sit to stand with calf raise",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        }
+      ]
+    }
+  ]
+}
