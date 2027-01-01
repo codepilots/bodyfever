@@ -20,11 +20,15 @@ import urllib.request
 
 BASE = "https://www.nhs.uk"
 PAGES = [
-    ("strength", "Strength exercises", "/live-well/exercise/strength-exercises/"),
-    ("balance", "Balance exercises", "/live-well/exercise/balance-exercises/"),
-    ("flexibility", "Flexibility exercises", "/live-well/exercise/flexibility-exercises/"),
-    ("sitting", "Sitting exercises", "/live-well/exercise/sitting-exercises/"),
-    ("videos", "Strength and Flex exercise plan: How-to videos", "/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"),
+    ("strength", "Strength exercises", "/live-well/exercise/strength-exercises/", "headings"),
+    ("balance", "Balance exercises", "/live-well/exercise/balance-exercises/", "headings"),
+    ("flexibility", "Flexibility exercises", "/live-well/exercise/flexibility-exercises/", "headings"),
+    ("sitting", "Sitting exercises", "/live-well/exercise/sitting-exercises/", "headings"),
+    ("warmup", "How to warm up before exercising", "/live-well/exercise/how-to-warm-up-before-exercising/", "headings"),
+    ("stretch", "How to stretch after exercising", "/live-well/exercise/how-to-stretch-after-exercising/", "headings"),
+    ("videos", "Strength and Flex exercise plan: How-to videos", "/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/", "headings"),
+    ("aerobic-videos", "Aerobic exercise videos", "/live-well/exercise/aerobic-exercises/", "cards"),
+    ("strength-videos", "Strength and resistance exercise videos", "/live-well/exercise/strength-and-resistance/", "cards"),
 ]
 UA = "bodyfever/0.1 (hackathon exercise list; polite single fetcher)"
 DELAY_S = 1.5
@@ -56,19 +60,51 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def parse_page(kind, title, path, html):
+def parse_page(kind, title, path, mode, html):
     text = plain(html)
     reviewed = re.search(r"(?:Page|Media) last reviewed:\s*([^|]{3,40}?)(?:Next|Media review due)", text)
     due = re.search(r"(?:Next|Media) review due:\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})", text)
 
-    headings = [plain(h) for h in re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.S)]
     exercises = []
-    for h in headings:
-        if not h or SKIP_HEADINGS.match(h):
-            continue
-        name = re.sub(r"^Video:\s*NHS Strength and flexibility\s*-\s*", "", h).strip()
-        name = name[:1].upper() + name[1:] if name and name[0].islower() else name
-        exercises.append({"id": slug(name), "name": name, "url": BASE + path})
+    if mode == "cards":
+        # Video listing pages: one card link per video under this page's path.
+        for href, raw in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
+            name = plain(raw)
+            if not name or "live-well" not in href:
+                continue
+            m = re.search(r"/live-well/exercise/[^/]+/([^/#?]+)/?$", href)
+            if not m or m.group(1) in ("", "about-our-videos"):
+                continue
+            url = href if href.startswith("http") else BASE + href
+            if "/live-well/" not in url:
+                continue
+            # only child pages of this listing
+            if f"/{path.strip('/').split('/')[-1]}/" not in url.rstrip("/") + "/":
+                continue
+            exercises.append({"id": slug(name), "name": name, "url": url})
+        # de-dupe by id keeping order
+        seen, uniq = set(), []
+        for e in exercises:
+            if e["id"] not in seen:
+                seen.add(e["id"])
+                uniq.append(e)
+        exercises = uniq
+    else:
+        headings = [plain(h) for h in re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.S)]
+        for h in headings:
+            if not h or SKIP_HEADINGS.match(h):
+                continue
+            if h.startswith("Video:") and kind != "videos":
+                continue  # e.g. the warm-up page's embedded video heading
+            h = re.sub(r"^Video:\s*NHS Strength and flexibility\s*-\s*", "", h).strip()
+            # "March on the spot: keep going for 3 minutes" -> name + short dose
+            m = re.match(r"^(.+?)\s*[:\u2013\u2014]\s*(.+)$", h)
+            name, detail = (m.group(1).strip(), m.group(2).strip()) if m else (h, None)
+            name = name[:1].upper() + name[1:] if name and name[0].islower() else name
+            entry = {"id": slug(name), "name": name, "url": BASE + path}
+            if detail:
+                entry["detail"] = detail[:80]
+            exercises.append(entry)
     return {
         "id": kind,
         "title": title,
@@ -81,11 +117,11 @@ def parse_page(kind, title, path, html):
 
 def main():
     pages = []
-    for i, (kind, title, path) in enumerate(PAGES):
+    for i, (kind, title, path, mode) in enumerate(PAGES):
         if i:
             time.sleep(DELAY_S)
         html = fetch(BASE + path)
-        pages.append(parse_page(kind, title, path, html))
+        pages.append(parse_page(kind, title, path, mode, html))
         print(f"{kind}: {len(pages[-1]['exercises'])} entries, reviewed {pages[-1]['reviewed']}, due {pages[-1]['reviewDue']}")
 
     out = {
@@ -95,7 +131,7 @@ def main():
         "licenceUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
         "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
         "fetched": dt.date.today().isoformat(),
-        "note": "Exercise names and links only — no NHS text is copied. For how to do each exercise, link to the NHS page.",
+        "note": "Exercise names, links and short dose phrases only — no NHS instructions are copied. For how to do each exercise, link to the NHS page.",
         "pages": pages,
     }
     dest = pathlib.Path(__file__).resolve().parent.parent / "data" / "nhs-exercises.json"

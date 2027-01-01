@@ -5,7 +5,7 @@
   "licenceUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
   "fetched": "2027-01-01",
-  "note": "Exercise names and links only \u2014 no NHS text is copied. For how to do each exercise, link to the NHS page.",
+  "note": "Exercise names, links and short dose phrases only \u2014 no NHS instructions are copied. For how to do each exercise, link to the NHS page.",
   "pages": [
     {
       "id": "strength",
@@ -149,6 +149,84 @@
       ]
     },
     {
+      "id": "warmup",
+      "title": "How to warm up before exercising",
+      "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+      "reviewed": "2026-12-08",
+      "reviewDue": "2029-12-08",
+      "exercises": [
+        {
+          "id": "march-on-the-spot",
+          "name": "March on the spot",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+          "detail": "keep going for 3 minutes"
+        },
+        {
+          "id": "heel-digs",
+          "name": "Heel digs",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+          "detail": "aim for 60 heel digs in 60 seconds"
+        },
+        {
+          "id": "knee-lifts",
+          "name": "Knee lifts",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+          "detail": "aim for 30 knee lifts in 30 seconds"
+        },
+        {
+          "id": "shoulder-rolls",
+          "name": "Shoulder rolls",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+          "detail": "2 sets of 10 repetitions"
+        },
+        {
+          "id": "knee-bends",
+          "name": "Knee bends",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/",
+          "detail": "10 repetitions"
+        }
+      ]
+    },
+    {
+      "id": "stretch",
+      "title": "How to stretch after exercising",
+      "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+      "reviewed": "2026-03-16",
+      "reviewDue": "2029-03-16",
+      "exercises": [
+        {
+          "id": "buttock-stretch",
+          "name": "Buttock stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+          "detail": "hold for 15 to 20 seconds"
+        },
+        {
+          "id": "hamstring-stretch",
+          "name": "Hamstring stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+          "detail": "hold for 15 to 20 seconds"
+        },
+        {
+          "id": "inner-thigh-stretch",
+          "name": "Inner thigh stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+          "detail": "hold for 15 to 20 seconds"
+        },
+        {
+          "id": "calf-stretch",
+          "name": "Calf stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+          "detail": "hold for 15 to 20 seconds"
+        },
+        {
+          "id": "thigh-stretch",
+          "name": "Thigh stretch",
+          "url": "https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/",
+          "detail": "hold for 15 to 20 seconds"
+        }
+      ]
+    },
+    {
       "id": "videos",
       "title": "Strength and Flex exercise plan: How-to videos",
       "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/",
@@ -229,6 +307,79 @@
           "id": "sit-to-stand-with-calf-raise",
           "name": "Sit to stand with calf raise",
           "url": "https://www.nhs.uk/live-well/exercise/strength-and-flex-exercise-plan-how-to-videos/"
+        }
+      ]
+    },
+    {
+      "id": "aerobic-videos",
+      "title": "Aerobic exercise videos",
+      "url": "https://www.nhs.uk/live-well/exercise/aerobic-exercises/",
+      "reviewed": null,
+      "reviewDue": null,
+      "exercises": [
+        {
+          "id": "aerobics-video-for-beginners",
+          "name": "Aerobics video for beginners",
+          "url": "https://www.nhs.uk/live-well/exercise/aerobic-exercises/aerobics-for-beginners/"
+        },
+        {
+          "id": "la-bomba-dance-exercise-video",
+          "name": "La Bomba dance exercise video",
+          "url": "https://www.nhs.uk/live-well/exercise/aerobic-exercises/dance-la-bomba/"
+        },
+        {
+          "id": "belly-dancing-exercise-video",
+          "name": "Belly dancing exercise video",
+          "url": "https://www.nhs.uk/live-well/exercise/aerobic-exercises/belly-dancing-for-beginners/"
+        },
+        {
+          "id": "wake-up-workout-video",
+          "name": "Wake-up workout video",
+          "url": "https://www.nhs.uk/live-well/exercise/aerobic-exercises/wake-up-workout/"
+        }
+      ]
+    },
+    {
+      "id": "strength-videos",
+      "title": "Strength and resistance exercise videos",
+      "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/",
+      "reviewed": null,
+      "reviewDue": null,
+      "exercises": [
+        {
+          "id": "body-warm-up-video",
+          "name": "Body warm-up video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-warm-up/"
+        },
+        {
+          "id": "waist-workout-video",
+          "name": "Waist workout video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-waist/"
+        },
+        {
+          "id": "abs-workout-video",
+          "name": "Abs workout video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-abs/"
+        },
+        {
+          "id": "arms-workout-video",
+          "name": "Arms workout video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-arms/"
+        },
+        {
+          "id": "legs-workout-video",
+          "name": "Legs workout video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-legs/"
+        },
+        {
+          "id": "glutes-video-workout",
+          "name": "Glutes video workout",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-bums/"
+        },
+        {
+          "id": "cool-down-video",
+          "name": "Cool-down video",
+          "url": "https://www.nhs.uk/live-well/exercise/strength-and-resistance/body-blast-cool-down/"
         }
       ]
     }
