@@ -1,8 +1,10 @@
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
-// -> squat detector -> HUD.
+// -> move detector -> HUD.
 
 import { createPoseLandmarker } from "./pose.js";
-import { createSquatDetector } from "./detectors.js";
+import { createMoveDetector } from "./detectors.js";
+import { MOVES, isVideo } from "./moves.js";
+import { readPose } from "./signals.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -14,9 +16,15 @@ const els = {
   gateStatus: $("gate-status"),
   gateError: $("gate-error"),
   reps: $("reps"),
-  angle: $("angle"),
+  title: $("title"),
+  hint: $("hint"),
+  unit: $("unit"),
+  moveSelect: $("move-select"),
+  next: $("next-btn"),
+  moveLink: $("move-link"),
+  videoList: $("video-list"),
   person: $("person"),
-  state: $("state"),
+  direction: $("direction"),
   controls: $("camera-controls"),
   cameraField: $("camera-field"),
   cameraSelect: $("camera-select"),
@@ -24,7 +32,11 @@ const els = {
   zoom: $("zoom"),
 };
 
-const detector = createSquatDetector();
+let detector = null;
+let move = null;
+let moveId = "";
+let praiseUntil = 0;
+const links = new Map(); // move id -> NHS page
 let landmarker = null;
 let poseModule = null;
 let drawing = null;
@@ -34,8 +46,59 @@ let lastVideoTime = -1;
 let starting = false;
 
 els.start.addEventListener("click", start);
+els.moveSelect.addEventListener("change", () => selectMove(els.moveSelect.value));
+els.next.addEventListener("click", () => {
+  const others = Object.keys(MOVES).filter((id) => id !== moveId);
+  selectMove(others[Math.floor(Math.random() * others.length)]);
+});
 els.cameraSelect.addEventListener("change", switchCamera);
 els.zoom.addEventListener("input", () => setZoom(Number(els.zoom.value)));
+
+selectMove("squat");
+loadMoveList().catch((err) => console.error("[bodyfever] move list failed", err));
+
+function selectMove(id) {
+  moveId = id;
+  move = MOVES[id];
+  detector = createMoveDetector(move);
+  els.moveSelect.value = id;
+  els.title.textContent = id.replaceAll("-", " ").toUpperCase();
+  els.hint.textContent = move.rough ? `${move.hint} (rough detection)` : move.hint;
+  els.unit.textContent = move.hold ? `OF ${move.target} SECONDS` : `OF ${move.target} REPS`;
+  els.reps.textContent = "0";
+  praiseUntil = 0;
+  direct(move.first?.say ?? move.say[0].replace("{side}", "LEFT"));
+  els.moveLink.hidden = !links.has(id);
+  if (links.has(id)) els.moveLink.href = links.get(id);
+}
+
+// Group the picker by NHS page; video entries become plain links.
+async function loadMoveList() {
+  const response = await fetch("data/nhs-exercises.json");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { pages } = await response.json();
+  const groups = [];
+  for (const page of pages) {
+    const group = document.createElement("optgroup");
+    group.label = page.title;
+    for (const { id, name, url } of page.exercises) {
+      if (isVideo(page.id, id)) {
+        const item = document.createElement("li");
+        const link = Object.assign(document.createElement("a"), { href: url, textContent: name });
+        link.target = "_blank";
+        link.rel = "noopener";
+        item.append(link);
+        els.videoList.append(item);
+      } else if (!links.has(id)) {
+        links.set(id, url);
+        group.append(new Option(name, id));
+      }
+    }
+    if (group.children.length) groups.push(group);
+  }
+  els.moveSelect.replaceChildren(...groups);
+  selectMove(moveId);
+}
 
 async function start() {
   if (starting) return;
@@ -54,6 +117,7 @@ async function start() {
     }
     setGateStatus("Requesting camera…");
     await openCamera();
+    detector.reset();
     els.gate.hidden = true;
     els.stage.classList.add("live");
     lastVideoTime = -1;
@@ -199,23 +263,40 @@ function loop() {
   }
 
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (result) ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const landmarks = result?.landmarks?.[0] ?? null;
+  if (!result) return; // same video frame as last time
+  const landmarks = result.landmarks?.[0] ?? null;
+  let pose = null;
   if (landmarks) {
     drawSkeleton(landmarks);
-    const out = detector.update(landmarks);
-    els.reps.textContent = String(detector.count);
-    if (out.angle != null) els.angle.textContent = `${Math.round(out.angle)}°`;
-    els.person.textContent = "PLAYER LOCKED";
-    els.person.dataset.on = "1";
-    els.state.textContent =
-      out.state === "down" ? "DOWN — NOW STAND UP!" : out.state === "up" ? "STANDING" : "WAITING";
-  } else if (result) {
-    els.person.textContent = "NO PLAYER — STEP BACK";
-    els.person.dataset.on = "0";
-    els.state.textContent = "WAITING";
+    const aspect = canvas.width / canvas.height;
+    const screen = landmarks.map((l) => ({ ...l, x: l.x * aspect }));
+    pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
+  showProgress(detector.update(pose, performance.now()), Boolean(landmarks));
+}
+
+function showProgress(out, playerFound) {
+  els.person.textContent = playerFound ? "PLAYER LOCKED" : "NO PLAYER — STEP BACK";
+  els.person.dataset.on = playerFound ? "1" : "0";
+  els.reps.textContent = String(Math.floor(out.progress));
+  if (out.counted) praiseUntil = performance.now() + 600;
+
+  if (out.done) direct("YOU WIN!", "good");
+  else if (!playerFound) direct("STEP INTO VIEW", "warn");
+  else if (!out.visible) direct("SHOW MORE OF YOU", "warn");
+  else if (out.calibrating) direct(move.ready ?? "STAND STILL", "warn");
+  else if (performance.now() < praiseUntil) direct("NICE!", "good");
+  else if (out.holding) direct(`HOLD IT! ${Math.ceil(move.target - out.progress)}`, "good");
+  else if (out.needsFirst) direct(move.first.say);
+  else direct(move.say[out.step].replace("{side}", out.side ? "RIGHT" : "LEFT"));
+}
+
+function direct(text, tone = "") {
+  // Only touch the DOM on change, so screen readers don't repeat it every frame.
+  if (els.direction.textContent !== text) els.direction.textContent = text;
+  els.direction.dataset.tone = tone;
 }
 
 function drawSkeleton(landmarks) {

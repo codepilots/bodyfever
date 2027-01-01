@@ -20,20 +20,21 @@
 
         <div class="hud" aria-live="polite">
           <div class="game-name">MINIGAME</div>
-          <div class="game-title">SQUATS!</div>
+          <div class="game-title" id="title">SQUAT</div>
+          <div class="hint" id="hint"></div>
           <div class="reps" id="reps">0</div>
-          <div class="reps-label">REPS</div>
+          <div class="reps-label" id="unit">REPS</div>
           <div class="pill" id="person" data-on="0">NO PLAYER</div>
-          <div class="state" id="state">WAITING</div>
-          <div class="debug">knee <span id="angle">—</span></div>
         </div>
+
+        <div class="direction" id="direction" aria-live="assertive"></div>
 
         <div class="gate" id="gate">
           <div class="gate-card">
             <p class="gate-kicker">PROTOTYPE 01</p>
-            <p class="gate-title">SQUAT COUNTER</p>
+            <p class="gate-title">MOVE TO WIN</p>
             <p class="gate-sub">
-              Stand back so your whole body is in frame, then squat down and stand up.
+              Pick a move, get yourself in frame and beat the target. Only do moves that feel comfortable.
             </p>
             <button id="start-btn" type="button">START CAMERA</button>
             <p class="gate-status" id="gate-status">Camera stays on this device.</p>
@@ -42,13 +43,26 @@
         </div>
       </section>
 
+      <div class="move-controls">
+        <label>Move <select id="move-select"></select></label>
+        <button id="next-btn" type="button">RANDOM MOVE</button>
+        <a id="move-link" target="_blank" rel="noopener">About this move (NHS)</a>
+      </div>
+      <details class="videos">
+        <summary>NHS videos</summary>
+        <ul id="video-list"></ul>
+      </details>
+
       <div class="camera-controls" id="camera-controls" hidden>
         <label id="camera-field" hidden>Camera <select id="camera-select"></select></label>
         <label id="zoom-field" hidden>Zoom <input id="zoom" type="range" /></label>
       </div>
 
       <footer class="foot">
-        Pose: MediaPipe Pose Landmarker (Apache-2.0) · runs on-device
+        Pose: MediaPipe Pose Landmarker (Apache-2.0) · runs on-device<br />
+        Move names and links from NHS Live Well. Contains public sector information licensed under the
+        <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
+        Not endorsed by the NHS.
       </footer>
     </main>
 

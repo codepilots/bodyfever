@@ -39,7 +39,7 @@ npm run deploy:tailnet      # same server, shared with your own Tailscale device
 npm run deploy:tailnet:off  # stop sharing
 ```
 
-What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → squat rep counter (hip–knee–ankle angle, hysteresis, visibility gate) → HUD with rep count and live knee angle.
+What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → one short game for each of the 39 movements in `data/nhs-exercises.json` (rep or hold, confirmed over several frames, visibility gate) → HUD with target and win state. Video entries are linked out. Some moves can only be roughly detected with one webcam and say so on screen.
 
 ## Credits
 

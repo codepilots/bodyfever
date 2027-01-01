@@ -1,0 +1,253 @@
+// One game per movement. Ids match data/nhs-exercises.json.
+//
+// A rep move is a list of `steps` that must each be met, in order, to score 1.
+// A hold move is a `hold` test that must stay true for `seconds` in total.
+// `base` measurements are compared with where the player started (`d`).
+// `sides: true` runs the move separately for the left (0) and right (1) side.
+// `rough: true` marks moves a single webcam can only approximate.
+//
+// Hints are our own short game prompts, not NHS instructions.
+
+const reps = (hint, steps, extra = {}) => ({ hint, steps, target: 5, ...extra });
+const hold = (hint, test, extra = {}) => ({ hint, hold: test, target: 5, ...extra });
+
+const both = (fn) => fn(0) && fn(1);
+const either = (fn) => fn(0) || fn(1);
+const mean = (fn) => (fn(0) + fn(1)) / 2;
+
+const kneeBend = (hint, down, up, extra) =>
+  reps(hint, [(m) => mean(m.knee) < down, (m) => mean(m.knee) > up], extra);
+
+// A knee coming up, measured against where it started.
+const kneeRaise = (hint, rise, extra) =>
+  reps(hint, [(m, d, s) => d[`knee${s}`] > rise, (m, d, s) => d[`knee${s}`] < rise / 3], {
+    sides: true,
+    base: {
+      knee0: (m) => -m.p("knee", 0).y / m.torso(),
+      knee1: (m) => -m.p("knee", 1).y / m.torso(),
+    },
+    ...extra,
+  });
+
+const pullDown = (hint, minGap, extra) =>
+  reps(
+    hint,
+    [
+      (m) => both((s) => m.above(m.p("wrist", s), m.p("shoulder", s)) > 0.5 && m.elbow(s) > 140),
+      (m) => both((s) => m.elbow(s) < 100 && m.above(m.p("wrist", s), m.p("shoulder", s)) > -0.2) && m.gap("wrist") > minGap,
+    ],
+    extra,
+  );
+
+const pressUp = (hint) =>
+  reps(hint, [
+    (m) => mean(m.elbow) < 100 && both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.5),
+    (m) => mean(m.elbow) > 150,
+  ]);
+
+const shoulderHeight = { height: (m) => -m.mid("shoulder").y / m.torso() };
+const hipPosition = { x: (m) => m.mid("hip").x / m.torso() };
+
+export const MOVES = {
+  // Strength
+  "sit-to-stand": kneeBend("Sit down, then stand up!", 115, 155),
+  "mini-squats": kneeBend("Little dips!", 145, 165),
+  "calf-raises": reps("Up on your toes!", [(m, d) => d.height > 0.07, (m, d) => d.height < 0.03], {
+    base: shoulderHeight,
+  }),
+  "sideways-leg-lift": reps(
+    "Kick out to the side!",
+    [(m, d, s) => m.legSpread(s) > 25 && m.knee(s) > 145, (m, d, s) => m.legSpread(s) < 12],
+    { sides: true },
+  ),
+  "leg-extension": reps(
+    "Sit, then straighten a leg!",
+    [(m, d, s) => m.knee(s) < 120, (m, d, s) => m.knee(s) > 155],
+    { sides: true, rough: true },
+  ),
+  "wall-press-up": pressUp("Push the wall away!"),
+  "biceps-curls": reps(
+    "Curl it up!",
+    [(m, d, s) => m.elbow(s) > 150 && m.armRaise(s) < 35, (m, d, s) => m.elbow(s) < 60 && m.armRaise(s) < 35],
+    { sides: true },
+  ),
+
+  // Balance
+  "sideways-walking": reps("Shuffle side to side!", [(m, d) => d.x > 0.4, (m, d) => d.x < -0.4], {
+    base: hipPosition,
+    target: 3,
+  }),
+  "simple-grapevine": reps(
+    "Cross your feet, then step apart!",
+    [(m) => (m.p("ankle", 0).x - m.p("ankle", 1).x) * (m.p("hip", 0).x - m.p("hip", 1).x) < 0, (m) => m.gap("ankle") > 0.5],
+    { rough: true },
+  ),
+  "heel-to-toe-walk": reps(
+    "Tightrope walk!",
+    [(m) => m.above(m.p("ankle", 0), m.p("ankle", 1)) > 0.08, (m) => m.above(m.p("ankle", 1), m.p("ankle", 0)) > 0.08],
+    { rough: true },
+  ),
+  "one-leg-stand": hold(
+    "Flamingo! One foot up!",
+    (m) => Math.abs(m.above(m.p("ankle", 0), m.p("ankle", 1))) > 0.25,
+  ),
+  "step-up": reps("Step up, step down!", [(m, d) => d.height > 0.15, (m, d) => d.height < 0.05], {
+    base: shoulderHeight,
+    rough: true,
+  }),
+
+  // Flexibility
+  "neck-rotation": reps("Look left, look right!", [(m) => m.headTurn() > 0.3, (m) => m.headTurn() < -0.3], {
+    target: 3,
+  }),
+  "neck-stretch": hold("Ear towards shoulder!", (m) => Math.abs(m.headTilt()) > 18),
+  "sideways-bend": reps(
+    "Lean like a palm tree!",
+    [(m, d, s) => m.lean() * (s ? -1 : 1) > 15, (m) => Math.abs(m.lean()) < 6],
+    { sides: true },
+  ),
+  "calf-stretch": hold(
+    "Big step back, front knee bent!",
+    (m) => m.gap("ankle") > 0.4 && either((s) => m.knee(s) < 155 && m.knee(1 - s) > 160),
+    { rough: true, first: { say: "STEP ONE FOOT BACK", test: (m) => m.gap("ankle") > 0.4 } },
+  ),
+
+  // Sitting
+  "chest-stretch": hold(
+    "Open those arms wide!",
+    (m) => both((s) => m.armRaise(s) > 70 && m.armRaise(s) < 115 && m.elbow(s) > 140),
+  ),
+  "upper-body-twist": reps(
+    "Twist your shoulders!",
+    [(m, d, s) => m.twist() * (s ? -1 : 1) > 25, (m) => Math.abs(m.twist()) < 10],
+    { sides: true, rough: true },
+  ),
+  "hip-marching": kneeRaise("Sit and march!", 0.15),
+  "ankle-stretch": hold(
+    "Sit, leg out, point your toes!",
+    (m) => either((s) => m.knee(s) > 150 && m.above(m.p("ankle", s), m.p("ankle", 1 - s)) > 0.15),
+    { rough: true },
+  ),
+
+  // Warm-up
+  "march-on-the-spot": kneeRaise("March!", 0.2, { target: 10 }),
+  "heel-digs": reps(
+    "Dig those heels!",
+    [
+      (m, d, s) => m.above(m.p("toe", s), m.p("heel", s)) > 0.06 && m.knee(s) > 150,
+      (m, d, s) => m.above(m.p("toe", s), m.p("heel", s)) < 0.02,
+    ],
+    { sides: true, rough: true },
+  ),
+  "knee-lifts": kneeRaise("Knees up!", 0.45),
+  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.07, (m, d) => d.neck > -0.03], {
+    base: { neck: (m) => m.above(m.mid("ear"), m.mid("shoulder")) },
+    rough: true,
+  }),
+  "knee-bends": kneeBend("Bend those knees!", 135, 165),
+
+  // Stretches
+  "buttock-stretch": hold("Hug a knee to your chest!", (m) => either((s) => m.hipBend(s) < 80), { rough: true }),
+  "hamstring-stretch": hold("Straight legs, fold forward!", (m) => mean(m.hipBend) < 135 && mean(m.knee) > 150, {
+    rough: true,
+  }),
+  "inner-thigh-stretch": hold(
+    "Wide feet, lean to one side!",
+    (m) => m.gap("ankle") > 1 && either((s) => m.knee(s) < 150 && m.knee(1 - s) > 160),
+    { first: { say: "FEET WIDE APART", test: (m) => m.gap("ankle") > 1 } },
+  ),
+  "thigh-stretch": hold("Heel to bottom!", (m) => either((s) => m.knee(s) < 60 && m.knee(1 - s) > 155)),
+
+  // Strength and Flex videos
+  posture: hold("Stand tall like royalty!", (m) => Math.abs(m.lean()) < 4 && mean(m.knee) > 165),
+  "standing-press-up": pressUp("Push-ups, but standing!"),
+  squat: kneeBend("Squat!", 100, 160),
+  "upper-back-stretch": hold(
+    "Hug a giant beach ball!",
+    (m) => m.gap("wrist") < 0.3 && both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.35),
+    { rough: true },
+  ),
+  "tricep-stretch": hold(
+    "Scratch your own back!",
+    (m) => either((s) => m.above(m.p("elbow", s), m.p("shoulder", s)) > 0.3 && m.elbow(s) < 60),
+  ),
+  "wide-squat": reps(
+    "Feet wide, squat!",
+    [
+      (m) => m.gap("ankle") > 0.8,
+      (m) => m.gap("ankle") > 0.8 && mean(m.knee) < 120,
+      (m) => mean(m.knee) > 155,
+    ],
+  ),
+  "pull-up": pullDown("Pull yourself up (bar imaginary)!", 0, { rough: true }),
+  "bench-dip": reps(
+    "Hands behind, dip!",
+    [
+      (m) => mean(m.elbow) < 110 && both((s) => m.above(m.p("wrist", s), m.p("shoulder", s)) < -0.3),
+      (m) => mean(m.elbow) > 155 && both((s) => m.above(m.p("wrist", s), m.p("shoulder", s)) < -0.5),
+    ],
+    { rough: true },
+  ),
+  "wide-pull-up": pullDown("Wide grip, pull!", 1.4, { rough: true }),
+  "sit-to-stand-with-calf-raise": reps(
+    "Sit, stand, tiptoes!",
+    [
+      (m) => mean(m.knee) < 115,
+      (m, d) => mean(m.knee) > 155 && d.height < 0.03,
+      (m, d) => mean(m.knee) > 155 && d.height > 0.07,
+    ],
+    // The starting height must be taken standing, not sitting.
+    { base: shoulderHeight, baseWhen: (m) => mean(m.knee) > 155, rough: true },
+  ),
+};
+
+// Big on-screen directions: one per step for rep moves, one for holds.
+// A hold with a `first` position asks for that until the player is in it.
+// {side} becomes LEFT or RIGHT (the player's own left and right).
+const SAY = {
+  "sit-to-stand": ["SIT DOWN", "STAND UP"],
+  "mini-squats": ["BEND A LITTLE", "STAND UP"],
+  "calf-raises": ["UP ON TIPTOES", "HEELS DOWN"],
+  "sideways-leg-lift": ["{side} LEG OUT", "LEG BACK IN"],
+  "leg-extension": ["BEND {side} KNEE", "STRAIGHTEN {side} LEG"],
+  "wall-press-up": ["BEND YOUR ARMS", "PUSH AWAY"],
+  "biceps-curls": ["{side} ARM DOWN", "CURL {side} ARM"],
+  "sideways-walking": ["STEP LEFT", "STEP RIGHT"],
+  "simple-grapevine": ["CROSS YOUR FEET", "STEP APART"],
+  "heel-to-toe-walk": ["LIFT LEFT FOOT", "LIFT RIGHT FOOT"],
+  "one-leg-stand": ["ONE FOOT UP"],
+  "step-up": ["STEP UP", "STEP DOWN"],
+  "neck-rotation": ["LOOK LEFT", "LOOK RIGHT"],
+  "neck-stretch": ["TILT YOUR HEAD"],
+  "sideways-bend": ["LEAN {side}", "STAND STRAIGHT"],
+  "calf-stretch": ["BEND YOUR FRONT KNEE"],
+  "chest-stretch": ["ARMS OUT WIDE"],
+  "upper-body-twist": ["TWIST {side}", "FACE FRONT"],
+  "hip-marching": ["{side} KNEE UP", "{side} FOOT DOWN"],
+  "ankle-stretch": ["LEG OUT, POINT TOES"],
+  "march-on-the-spot": ["{side} KNEE UP", "{side} FOOT DOWN"],
+  "heel-digs": ["{side} HEEL FORWARD", "{side} FOOT BACK"],
+  "knee-lifts": ["{side} KNEE UP", "{side} FOOT DOWN"],
+  "shoulder-rolls": ["SHOULDERS UP", "SHOULDERS DOWN"],
+  "knee-bends": ["BEND YOUR KNEES", "STAND UP"],
+  "buttock-stretch": ["KNEE TO CHEST"],
+  "hamstring-stretch": ["FOLD FORWARD"],
+  "inner-thigh-stretch": ["LEAN TO ONE SIDE"],
+  "thigh-stretch": ["HEEL TO BOTTOM"],
+  posture: ["STAND TALL"],
+  "standing-press-up": ["BEND YOUR ARMS", "PUSH AWAY"],
+  squat: ["SQUAT DOWN", "STAND UP"],
+  "upper-back-stretch": ["HANDS TOGETHER IN FRONT"],
+  "tricep-stretch": ["HAND DOWN YOUR BACK"],
+  "wide-squat": ["FEET WIDE", "SQUAT DOWN", "STAND UP"],
+  "pull-up": ["ARMS UP HIGH", "PULL DOWN"],
+  "bench-dip": ["HANDS BACK, DIP", "PUSH UP"],
+  "wide-pull-up": ["ARMS UP WIDE", "PULL DOWN"],
+  "sit-to-stand-with-calf-raise": ["SIT DOWN", "STAND UP", "UP ON TIPTOES"],
+};
+for (const [id, say] of Object.entries(SAY)) MOVES[id].say = say;
+MOVES["hip-marching"].ready = "SIT STILL";
+
+/** Entries in the data file that are videos to watch, not moves to detect. */
+export const isVideo = (pageId, id) =>
+  pageId === "aerobic-videos" || pageId === "strength-videos" || (pageId === "videos" && id === "warm-up");

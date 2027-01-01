@@ -1,89 +1,145 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { angleDeg } from "../src/geometry.js";
-import { createSquatDetector, LM } from "../src/detectors.js";
+import { createMoveDetector } from "../src/detectors.js";
+import { readPose } from "../src/signals.js";
+import { MOVES, isVideo } from "../src/moves.js";
 
-/** Build a full 33-landmark pose where both legs sit at the same knee angle. */
-function makePose(kneeDeg, { legVisibility = 0.95, rightVisibility = legVisibility } = {}) {
-  const pose = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 }));
-  const knee = { x: 0.5, y: 0.6 };
-  const ankle = { x: 0.5, y: 0.75 };
-  const theta = (kneeDeg * Math.PI) / 180;
-  const hip = {
-    x: knee.x + Math.sin(theta) * 0.15,
-    y: knee.y + Math.cos(theta) * 0.15,
+const data = JSON.parse(readFileSync(new URL("../data/nhs-exercises.json", import.meta.url)));
+
+/** A front-on standing figure. Index pairs are [left, right]. */
+function standing() {
+  const pose = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.15, z: 0, visibility: 0.95 }));
+  const pair = (i, x, y) => {
+    pose[i] = { x: 0.5 + x, y, z: 0, visibility: 0.95 };
+    pose[i + 1] = { x: 0.5 - x, y, z: 0, visibility: 0.95 };
   };
-  const set = (i, p, vis) => (pose[i] = { x: p.x, y: p.y, z: 0, visibility: vis });
-  set(LM.LEFT_HIP, hip, legVisibility);
-  set(LM.LEFT_KNEE, knee, legVisibility);
-  set(LM.LEFT_ANKLE, ankle, legVisibility);
-  set(LM.RIGHT_HIP, hip, rightVisibility);
-  set(LM.RIGHT_KNEE, knee, rightVisibility);
-  set(LM.RIGHT_ANKLE, ankle, rightVisibility);
+  pair(7, 0.03, 0.15);
+  pair(11, 0.08, 0.25);
+  pair(13, 0.1, 0.37);
+  pair(15, 0.11, 0.49);
+  pair(23, 0.05, 0.5);
+  pair(25, 0.05, 0.68);
+  pair(27, 0.05, 0.86);
+  pair(29, 0.05, 0.89);
+  pair(31, 0.05, 0.89);
   return pose;
 }
+
+/** Both legs bent to a knee angle, by swinging the shins in depth. */
+function knees(degrees) {
+  const pose = standing();
+  const bend = ((180 - degrees) * Math.PI) / 180;
+  for (const i of [27, 28]) {
+    pose[i].y = 0.68 + 0.18 * Math.cos(bend);
+    pose[i].z = 0.18 * Math.sin(bend);
+  }
+  return pose;
+}
+
+function run(move, frames) {
+  const detector = createMoveDetector(move);
+  let out;
+  frames.forEach((frame, i) => (out = detector.update(frame && readPose(frame), i * 100)));
+  return out;
+}
+
+const twice = (frame) => [frame, frame];
 
 test("angleDeg: straight line is 180, right angle is 90", () => {
   assert.ok(Math.abs(angleDeg({ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }) - 180) < 1e-6);
   assert.ok(Math.abs(angleDeg({ x: 0, y: 1 }, { x: 0, y: 0 }, { x: 1, y: 0 }) - 90) < 1e-6);
 });
 
-test("makePose helper produces the requested knee angle", () => {
-  const pose = makePose(90);
-  const a = angleDeg(pose[LM.LEFT_HIP], pose[LM.LEFT_KNEE], pose[LM.LEFT_ANKLE]);
-  assert.ok(Math.abs(a - 90) < 0.01, `expected 90, got ${a}`);
+test("every movement in the data file has a game", () => {
+  for (const page of data.pages) {
+    for (const { id } of page.exercises) {
+      if (!isVideo(page.id, id)) assert.ok(MOVES[id], `no game for ${page.id}/${id}`);
+    }
+  }
+});
+
+test("every step of every move has a direction", () => {
+  for (const [id, move] of Object.entries(MOVES)) {
+    assert.equal(move.say?.length, move.steps?.length ?? 1, id);
+  }
+});
+
+test("the direction follows the steps of a rep", () => {
+  const detector = createMoveDetector(MOVES.squat);
+  const step = (frame) => detector.update(readPose(frame), 0).step;
+  twice(knees(175)).forEach(step);
+  assert.equal(step(knees(175)), 0); // still asking to squat down
+  assert.deepEqual(twice(knees(90)).map(step), [0, 1]); // now asking to stand up
+  assert.deepEqual(twice(knees(175)).map(step), [1, 0]);
+});
+
+test("sit, stand, then tiptoes are three separate steps", () => {
+  const detector = createMoveDetector(MOVES["sit-to-stand-with-calf-raise"]);
+  const feed = (frame) => twice(frame).map((f) => detector.update(readPose(f), 0)).at(-1);
+  const tiptoe = standing().map((l) => ({ ...l, y: l.y - 0.03 }));
+  for (let i = 0; i < 3; i++) feed(standing()); // takes the starting height
+  assert.equal(feed(knees(90)).step, 1); // sat: now stand up
+  assert.equal(feed(standing()).step, 2); // stood: now tiptoes
+  assert.equal(feed(tiptoe).progress, 1);
+});
+
+test("a hold asks for its first position until the player is in it", () => {
+  const detector = createMoveDetector(MOVES["inner-thigh-stretch"]);
+  assert.equal(detector.update(readPose(standing()), 0).needsFirst, true);
+  const wide = standing();
+  wide[27].x = 0.7;
+  wide[28].x = 0.3;
+  assert.equal(detector.update(readPose(wide), 100).needsFirst, false);
 });
 
 test("counts one squat per down -> up cycle", () => {
-  const det = createSquatDetector();
-  const reported = [];
-  for (const deg of [175, 170, 160, 140, 120, 95, 90, 90, 90, 100, 130, 150, 165, 172, 176, 180]) {
-    reported.push(det.update(makePose(deg)));
+  const frames = [175, 120, 90, 90, 90, 130, 175, 175, 175].map(knees);
+  assert.equal(run(MOVES.squat, frames).progress, 1);
+});
+
+test("a single-frame blip never scores", () => {
+  assert.equal(run(MOVES.squat, [...twice(knees(175)), knees(90), ...twice(knees(175))]).progress, 0);
+});
+
+test("mid-range jitter never counts", () => {
+  const frames = Array.from({ length: 40 }, (_, i) => knees(i % 2 ? 135 : 128));
+  assert.equal(run(MOVES.squat, frames).progress, 0);
+});
+
+test("hidden joints are ignored", () => {
+  const hidden = knees(90);
+  for (const i of [25, 26]) hidden[i].visibility = 0.2;
+  const out = run(MOVES.squat, [...twice(hidden), ...twice(knees(175))]);
+  assert.equal(out.progress, 0);
+});
+
+test("a hold adds time only while the pose is held", () => {
+  const flamingo = standing();
+  flamingo[27].y = 0.7;
+  const frames = [...Array(21).fill(flamingo), ...Array(20).fill(standing())];
+  const out = run(MOVES["one-leg-stand"], frames);
+  assert.ok(out.progress > 1.5 && out.progress < 2.1, `held ${out.progress}`);
+});
+
+test("a baseline move measures from where the player started", () => {
+  const tiptoe = standing().map((l) => ({ ...l, y: l.y - 0.03 }));
+  const frames = [...Array(6).fill(standing()), ...twice(tiptoe), ...twice(standing())];
+  assert.equal(run(MOVES["calf-raises"], frames).progress, 1);
+});
+
+test("standing still scores nothing except on the stand-still game", () => {
+  for (const [id, move] of Object.entries(MOVES)) {
+    const out = run(move, Array(60).fill(standing()));
+    if (id === "posture") assert.ok(out.done);
+    else assert.equal(out.progress, 0, id);
   }
-  assert.equal(det.count, 1);
-  assert.equal(det.state, "up");
-  assert.equal(reported.filter((r) => r.counted).length, 1);
 });
 
-test("mid-range jitter never counts and never resets the state", () => {
-  const det = createSquatDetector();
-  let counted = 0;
-  for (let i = 0; i < 40; i++) {
-    const out = det.update(makePose(i % 2 ? 135 : 128));
-    if (out.counted) counted += 1;
+test("every move copes with nobody, or nothing visible", () => {
+  const nothing = standing().map((l) => ({ ...l, visibility: 0 }));
+  for (const [id, move] of Object.entries(MOVES)) {
+    assert.equal(run(move, [null, nothing, nothing]).progress, 0, id);
   }
-  assert.equal(counted, 0);
-  assert.equal(det.count, 0);
-  assert.equal(det.state, "unknown");
-});
-
-test("holding the bottom or the top does not double count", () => {
-  const det = createSquatDetector();
-  for (const deg of [175, 90, 90, 90, 90, 175, 175, 175]) det.update(makePose(deg));
-  assert.equal(det.count, 1);
-});
-
-test("low visibility frames are ignored", () => {
-  const det = createSquatDetector();
-  det.update(makePose(175));
-  const hidden = det.update(makePose(90, { legVisibility: 0.2 }));
-  assert.equal(hidden.visible, false);
-  assert.equal(det.state, "up");
-  det.update(makePose(175));
-  assert.equal(det.count, 0);
-});
-
-test("uses the more visible leg when the other is occluded", () => {
-  const pose = makePose(90, { legVisibility: 0.1, rightVisibility: 0.95 });
-  const det = createSquatDetector();
-  const out = det.update(pose);
-  assert.equal(out.visible, true);
-  assert.ok(Math.abs(out.angle - 90) < 1);
-});
-
-test("short or missing landmark arrays are tolerated", () => {
-  const det = createSquatDetector();
-  assert.equal(det.update(null).visible, false);
-  assert.equal(det.update([]).visible, false);
-  assert.equal(det.count, 0);
 });

@@ -1,102 +1,119 @@
-// Exercise detectors. Pure functions over MediaPipe Pose Landmarker output
-// (33 normalized landmarks with x, y, z, visibility). No DOM dependencies.
+// Runs one move from moves.js over a stream of frames. No DOM.
 
-import { angleDeg } from "./geometry.js";
+import { HIDDEN } from "./signals.js";
 
-export const LM = {
-  LEFT_SHOULDER: 11,
-  RIGHT_SHOULDER: 12,
-  LEFT_ELBOW: 13,
-  RIGHT_ELBOW: 14,
-  LEFT_WRIST: 15,
-  RIGHT_WRIST: 16,
-  LEFT_HIP: 23,
-  RIGHT_HIP: 24,
-  LEFT_KNEE: 25,
-  RIGHT_KNEE: 26,
-  LEFT_ANKLE: 27,
-  RIGHT_ANKLE: 28,
-};
+// A condition must hold for this many frames in a row: never score off one frame.
+const CONFIRM_FRAMES = 2;
+const BASE_FRAMES = 5;
+const MAX_DT = 0.25; // a stalled frame can't add more hold time than this
 
-function minVis(landmarks, indices) {
-  let v = 1;
-  for (const i of indices) {
-    const l = landmarks[i];
-    if (!l) return 0;
-    v = Math.min(v, l.visibility ?? 0);
-  }
-  return v;
-}
-
-/**
- * Squat rep counter.
- *
- * Measures the hip-knee-ankle angle on whichever leg is more visible:
- *   standing ("up")   : angle >= standAngle
- *   bottom   ("down") : angle <= bottomAngle
- * A rep is counted when the player returns to standing after having reached
- * the bottom (down -> up transition), so mid-range jitter never scores.
- */
-export function createSquatDetector({
-  standAngle = 160,
-  bottomAngle = 100,
-  minVisibility = 0.5,
-  smoothing = 0.5,
-} = {}) {
-  let state = "unknown"; // "unknown" | "up" | "down"
-  let count = 0;
-  let lastAngle = null;
-  let smoothed = null;
+export function createMoveDetector(move) {
+  const sides = move.sides ? [0, 1] : [0];
+  let progress; // reps scored, or seconds held
+  let tracks; // per side: next step and frames it has been met
+  let base;
+  let samples;
+  let lastTime;
+  let held;
+  let nextSide; // which side to ask for next
 
   function reset() {
-    state = "unknown";
-    count = 0;
-    lastAngle = null;
-    smoothed = null;
+    progress = 0;
+    tracks = sides.map(() => ({ step: 0, frames: 0 }));
+    base = null;
+    samples = [];
+    lastTime = null;
+    held = 0;
+    nextSide = 0;
   }
+  reset();
 
-  function update(landmarks) {
-    if (!Array.isArray(landmarks) || landmarks.length < 33) {
-      return { counted: false, angle: lastAngle, state, visible: false };
-    }
-    const leftVis = minVis(landmarks, [LM.LEFT_HIP, LM.LEFT_KNEE, LM.LEFT_ANKLE]);
-    const rightVis = minVis(landmarks, [LM.RIGHT_HIP, LM.RIGHT_KNEE, LM.RIGHT_ANKLE]);
-    const useLeft = leftVis >= rightVis;
-    const vis = useLeft ? leftVis : rightVis;
-    if (vis < minVisibility) {
-      return { counted: false, angle: lastAngle, state, visible: false };
-    }
-    const [hip, knee, ankle] = useLeft
-      ? [LM.LEFT_HIP, LM.LEFT_KNEE, LM.LEFT_ANKLE]
-      : [LM.RIGHT_HIP, LM.RIGHT_KNEE, LM.RIGHT_ANKLE];
-    const raw = angleDeg(landmarks[hip], landmarks[knee], landmarks[ankle]);
-    smoothed = smoothed === null ? raw : smoothed + smoothing * (raw - smoothed);
-    lastAngle = smoothed;
-
-    let counted = false;
-    if (lastAngle >= standAngle) {
-      if (state === "down") {
-        count += 1;
-        counted = true;
-      }
-      state = "up";
-    } else if (lastAngle <= bottomAngle) {
-      state = "down";
-    }
-    return { counted, angle: lastAngle, state, visible: true };
-  }
-
-  return {
-    update,
-    reset,
-    get state() {
-      return state;
-    },
-    get count() {
-      return count;
-    },
-    get angle() {
-      return lastAngle;
-    },
+  // The side part-way through a rep, otherwise the other side from last time.
+  const current = () => {
+    const busy = tracks.findIndex((t) => t.step > 0);
+    return busy >= 0 ? busy : nextSide;
   };
+
+  const result = (visible, counted = false) => ({
+    side: current(),
+    step: tracks[current()].step,
+    holding: held > CONFIRM_FRAMES,
+    visible,
+    counted,
+    progress: Math.min(progress, move.target),
+    done: progress >= move.target,
+    calibrating: Boolean(move.base) && !base,
+  });
+
+  function attempt(fn) {
+    try {
+      return { visible: true, value: fn() };
+    } catch (err) {
+      if (err !== HIDDEN) throw err;
+      return { visible: false, value: false };
+    }
+  }
+
+  /** @param pose from readPose(), or null when nobody is in view. */
+  function update(pose, timeMs) {
+    const dt = lastTime === null ? 0 : Math.min((timeMs - lastTime) / 1000, MAX_DT);
+    lastTime = timeMs;
+    if (!pose) {
+      for (const t of tracks) t.frames = 0;
+      held = 0;
+      return result(false);
+    }
+
+    let delta = {};
+    if (move.base) {
+      const read = attempt(() => {
+        const ready = !move.baseWhen || move.baseWhen(pose);
+        const values = Object.entries(move.base).map(([k, fn]) => [k, fn(pose)]);
+        return { ready, values: Object.fromEntries(values) };
+      });
+      if (!read.visible) return result(false);
+      const { ready, values } = read.value;
+      if (!base) {
+        if (ready) samples.push(values);
+        if (samples.length >= BASE_FRAMES) {
+          base = {};
+          for (const key of Object.keys(values)) {
+            base[key] = samples.reduce((sum, s) => sum + s[key], 0) / samples.length;
+          }
+        }
+        return result(true);
+      }
+      for (const key of Object.keys(values)) delta[key] = values[key] - base[key];
+    }
+
+    if (move.hold) {
+      const { visible, value } = attempt(() => move.hold(pose, delta));
+      held = value ? held + 1 : 0;
+      if (held > CONFIRM_FRAMES) progress += dt;
+      const first = move.first && !value ? attempt(() => move.first.test(pose)) : null;
+      return { ...result(visible), needsFirst: Boolean(first?.visible && !first.value) };
+    }
+
+    let anyVisible = false;
+    let counted = false;
+    for (const side of sides) {
+      const track = tracks[side];
+      const { visible, value } = attempt(() => move.steps[track.step](pose, delta, side));
+      anyVisible ||= visible;
+      track.frames = value ? track.frames + 1 : 0;
+      if (track.frames < CONFIRM_FRAMES) continue;
+      track.frames = 0;
+      track.step += 1;
+      if (track.step === move.steps.length) {
+        track.step = 0;
+        // Both sides finishing on the same frame is one movement, not two.
+        if (!counted) progress += 1;
+        counted = true;
+        if (move.sides) nextSide = 1 - side;
+      }
+    }
+    return result(anyVisible, counted);
+  }
+
+  return { update, reset };
 }
