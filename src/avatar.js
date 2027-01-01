@@ -1,20 +1,12 @@
 // Draws the player as a flat-coloured, outlined 3D figure with springy hair.
-// Bodies and two hair meshes: Quaternius "Universal Base Characters" (CC0).
+// Bodies and the short hair mesh: Quaternius "Universal Base Characters" (CC0).
 
+import { createHair } from "./avatar-hair.js";
+import { createKit } from "./avatar-kit.js";
 import { THREE_URL, GLTF_LOADER_URL } from "./config.js";
 
 export const HAIR_STYLES = ["ponytail", "bob", "curls", "short", "long"];
 
-const OUTLINE = "#0b0d12";
-const KIT = {
-  female: { top: "#ff3cac", bottom: "#3a2d7c", shoes: "#3cf0ff" },
-  male: { top: "#3cf0ff", bottom: "#2b3a55", shoes: "#b7ff3c" },
-};
-// Clothing cut-offs on the T-posed body, as fractions of its height.
-const CUTS = {
-  female: "bool shoe = y < 0.055; bool bottom = y > 0.09 && y < 0.595 && x < 0.2; bool top = y > 0.69 && y < 0.825 && x < 0.105;",
-  male: "bool shoe = y < 0.055; bool bottom = y > 0.31 && y < 0.6 && x < 0.2; bool top = (y >= 0.6 && y < 0.835 && x < 0.13) || (y > 0.74 && x >= 0.13 && x < 0.27);",
-};
 const REST_DOWN = { upperarm_l: [0.25, -1, 0], lowerarm_l: [0.12, -1, 0.08], upperarm_r: [-0.25, -1, 0], lowerarm_r: [-0.12, -1, 0.08] };
 const LIMBS = [
   ["upperarm", "lowerarm"], ["lowerarm", "hand"], ["hand", "middle_01"],
@@ -45,33 +37,8 @@ export async function createAvatar(canvas) {
     sway: { value: V() },
   };
 
-  function flat(color, { outline = 0, vertex = "", decl = "", uniform = {}, fragment } = {}) {
-    const material = new THREE.MeshBasicMaterial({ color, side: outline ? THREE.BackSide : THREE.DoubleSide });
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniform);
-      const push = outline ? `transformed += normalize(normal) * ${outline.toFixed(4)};` : "";
-      shader.vertexShader = `${decl}\n${shader.vertexShader}`.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>\n${vertex}\n${push}`,
-      );
-      if (outline) {
-        // Nudge the line back in depth (about 4 cm) so it can't poke through
-        // creases in the face; it still shows around edges and crossing limbs.
-        shader.vertexShader = shader.vertexShader.replace(
-          "#include <fog_vertex>",
-          "#include <fog_vertex>\ngl_Position.z += 0.008 / gl_Position.w;",
-        );
-      }
-      if (fragment) {
-        shader.fragmentShader = `${fragment.decl}\n${shader.fragmentShader}`.replace(
-          "vec4 diffuseColor = vec4( diffuse, opacity );",
-          fragment.body,
-        );
-      }
-    };
-    material.customProgramCacheKey = () => `${outline}|${vertex}|${fragment?.body}`;
-    return material;
-  }
+  const kit = createKit(THREE);
+  const hair = createHair(THREE, kit, uniforms);
 
   // A flat stool that appears under a player who stays sitting down.
   const chair = new THREE.Group();
@@ -93,172 +60,72 @@ export async function createAvatar(canvas) {
   scene.add(chair);
   let seatedFor = 0;
 
+  const skinMaterial = new THREE.MeshBasicMaterial({ color: uniforms.skin.value });
+
   function buildBody(gltf, kind) {
     const root = gltf.scene;
     root.updateMatrixWorld(true);
     let body;
-    let hair;
+    let hairMesh;
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      if (/hair/i.test(o.name)) hair = o;
+      if (/hair/i.test(o.name)) hairMesh = o;
       else body = o;
     });
-    const height = new THREE.Box3().setFromBufferAttribute(body.geometry.attributes.position).max.y;
-    const kit = KIT[kind];
-    body.material = flat("#ffffff", {
-      decl: "varying vec3 vBind;",
-      vertex: "vBind = position;",
-      uniform: {
-        skin: uniforms.skin,
-        topColor: { value: new THREE.Color(kit.top) },
-        bottomColor: { value: new THREE.Color(kit.bottom) },
-        shoeColor: { value: new THREE.Color(kit.shoes) },
-        height: { value: height },
-      },
-      fragment: {
-        decl: "varying vec3 vBind; uniform vec3 skin, topColor, bottomColor, shoeColor; uniform float height;",
-        body: `float y = vBind.y / height; float x = abs(vBind.x) / height; ${CUTS[kind]}
-          vec4 diffuseColor = vec4(shoe ? shoeColor : top ? topColor : bottom ? bottomColor : skin, 1.0);`,
-      },
-    });
+    hairMesh.parent.remove(hairMesh);
     body.frustumCulled = false;
-    const line = new THREE.SkinnedMesh(body.geometry, flat(OUTLINE, { outline: 0.014 }));
-    line.bind(body.skeleton, body.bindMatrix);
-    line.frustumCulled = false;
-    body.parent.add(line);
 
     const bones = Object.fromEntries(body.skeleton.bones.map((b) => [b.name, b]));
     const rest = {};
     for (const [name, bone] of Object.entries(bones)) {
       rest[name] = { local: bone.quaternion.clone(), world: bone.getWorldQuaternion(Q()), pos: bone.getWorldPosition(V()) };
     }
-    const headIndex = body.skeleton.bones.indexOf(bones.Head);
-    const toHead = body.skeleton.boneInverses[headIndex];
-
-    // Move a hair mesh into head-bone space so it can ride on any head.
-    hair.parent.remove(hair);
-    const hairGeometry = hair.geometry.clone().applyMatrix4(hair.bindMatrix);
-    const bindPositions = hairGeometry.attributes.position.array.slice();
-    const swing = new Float32Array(hairGeometry.attributes.position.count);
-    for (let i = 0; i < swing.length; i++) {
-      const below = (rest.Head.pos.y + 0.1 - bindPositions[i * 3 + 1]) / 0.3;
-      swing[i] = Math.min(Math.max(below, 0.04), 1);
+    /** A group on a bone whose children are placed in T-pose coordinates. */
+    const inBindSpace = (name) => {
+      const group = new THREE.Group();
+      group.matrixAutoUpdate = false;
+      group.matrix.copy(body.skeleton.boneInverses[body.skeleton.bones.indexOf(bones[name])]);
+      bones[name].add(group);
+      return group;
+    };
+    const headBind = rest.Head.pos.clone();
+    kit.dress(body, kind, { skin: uniforms.skin, wristX: rest.hand_l.pos.x, chinY: headBind.y - 0.01 });
+    for (const side of ["l", "r"]) {
+      const [heel, toe] = kind === "male" ? [-0.1, 0.156] : [-0.122, 0.117];
+      const shoe = kit.trainer(kind, heel, toe);
+      shoe.position.x = rest[`foot_${side}`].pos.x;
+      inBindSpace(`foot_${side}`).add(shoe);
     }
-    hairGeometry.setAttribute("swing", new THREE.BufferAttribute(swing, 1));
+    // A skin-coloured filler inside the head, so the face has no see-through holes.
+    const face = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), skinMaterial);
+    face.position.copy(headBind).add(V(0, 0.07, 0.012));
+    face.scale.set(0.062, 0.085, 0.055);
+    inBindSpace("Head").add(face);
 
     scene.add(root);
     root.visible = false;
     const feet = ["ball_l", "ball_r", "foot_l", "foot_r"];
     const floor = Math.min(...feet.map((n) => rest[n].pos.y));
-    return { kind, root, bones, rest, toHead, feet, floor, hairGeometry, headBind: rest.Head.pos.clone() };
+    const hairGeometry = hairMesh.geometry.clone().applyMatrix4(hairMesh.bindMatrix);
+    return { kind, root, body, bones, rest, feet, floor, headBind, inBindSpace, hairGeometry };
   }
 
   const bodies = { female: buildBody(female, "female"), male: buildBody(male, "male") };
   let current = null;
   let style = null;
-  let hairGroup = null;
-  let face = null;
-  let chain = []; // ponytail links, in world space
-  let curls = [];
   let targets = null;
 
-  const hairMaterial = flat("#ffffff", {
-    decl: "attribute float swing; uniform vec3 sway;",
-    vertex: "transformed += sway * swing;",
-    uniform: { sway: uniforms.sway, hairColor: uniforms.hair },
-    fragment: { decl: "uniform vec3 hairColor;", body: "vec4 diffuseColor = vec4(hairColor, 1.0);" },
-  });
-  const solidHair = new THREE.MeshBasicMaterial({ color: uniforms.hair.value });
-  const inkMaterial = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide });
-  const ball = new THREE.SphereGeometry(1, 14, 10);
-
-  function blob(radius) {
-    const mesh = new THREE.Mesh(ball, solidHair);
-    mesh.add(new THREE.Mesh(ball, inkMaterial));
-    mesh.children[0].scale.setScalar(1 + 0.008 / radius);
-    mesh.scale.setScalar(radius);
-    return mesh;
-  }
-
-  /** A mesh from one body's hair, fitted to the current head. */
-  function hairMesh(source, { clampBelow, drop } = {}) {
-    const geometry = source.hairGeometry.clone();
-    const p = geometry.attributes.position;
-    if (clampBelow !== undefined) {
-      for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), source.headBind.y + clampBelow));
-    }
-    if (drop !== undefined) {
-      // Pull everything below the head joint further down and out over the shoulders.
-      for (let i = 0; i < p.count; i++) {
-        const below = source.headBind.y + 0.05 - p.getY(i);
-        if (below > 0) p.setXYZ(i, p.getX(i) * (1 + below * 2.5), p.getY(i) - below * drop, p.getZ(i) + below * 0.25);
-      }
-    }
-    geometry.applyMatrix4(source.toHead);
-    const mesh = new THREE.Mesh(geometry, hairMaterial);
-    mesh.frustumCulled = false;
-    return mesh;
-  }
-
-  /** Head-bone-space point for an offset (metres) from the head joint in the T-pose. */
-  const onHead = (x, y, z) => current.headBind.clone().add(V(x, y, z)).applyMatrix4(current.toHead);
-
-  // A skin-coloured filler inside the head, so the face has no see-through holes.
-  const skinMaterial = new THREE.MeshBasicMaterial({ color: uniforms.skin.value });
-
-  function buildHair() {
-    face?.removeFromParent();
-    face = new THREE.Mesh(ball, skinMaterial);
-    face.position.copy(onHead(0, 0.07, 0.012));
-    face.scale.set(0.062, 0.085, 0.055);
-    current.bones.Head.add(face);
-    hairGroup?.removeFromParent();
-    for (const c of chain) c.mesh.removeFromParent();
-    chain = [];
-    curls = [];
-    hairGroup = new THREE.Group();
-    current.bones.Head.add(hairGroup);
-
-    if (style === "long") hairGroup.add(hairMesh(bodies.female, { drop: 0.9 }));
-    else if (style === "bob") hairGroup.add(hairMesh(bodies.female, { clampBelow: -0.02 }));
-    else hairGroup.add(hairMesh(bodies.male));
-
-    if (style === "ponytail") {
-      for (let i = 0; i < 8; i++) {
-        const mesh = blob(0.052 - i * 0.004);
-        scene.add(mesh);
-        chain.push({ mesh, pos: V(), prev: V(), fresh: true });
-      }
-    }
-    if (style === "curls") {
-      // Evenly spread over the top, sides and back of the skull.
-      for (let i = 0; i < 70; i++) {
-        const h = 1 - (i / 70) * 1.5;
-        const r = Math.sqrt(1 - h * h);
-        const a = i * 2.39996;
-        const dir = V(r * Math.sin(a), h, r * Math.cos(a));
-        if (dir.z > 0.45 && dir.y < 0.65) continue; // keep the face clear
-        const home = onHead(dir.x * 0.105, 0.085 + dir.y * 0.115, dir.z * 0.11);
-        const mesh = blob(0.038);
-        mesh.position.copy(home);
-        hairGroup.add(mesh);
-        curls.push({ mesh, home, offset: V(), speed: V(), stiffness: 90 + (i % 7) * 20 });
-      }
-    }
-  }
-
-  function setLook({ body, hair, hairColor, skinColor }) {
+  function setLook({ body, hair: nextStyle, hairColor, skinColor }) {
     uniforms.hair.value.set(hairColor);
     uniforms.skin.value.set(skinColor);
-    solidHair.color.set(hairColor);
     skinMaterial.color.set(skinColor);
     const next = bodies[body];
-    if (next === current && hair === style) return;
+    if (next === current && nextStyle === style) return;
     if (current) current.root.visible = false;
     current = next;
     current.root.visible = true;
-    style = hair;
-    buildHair();
+    style = nextStyle;
+    hair.build(style, current, scene, { geometry: bodies.male.hairGeometry, head: bodies.male.headBind });
   }
 
   function basis(across, up) {
@@ -351,51 +218,7 @@ export async function createAvatar(canvas) {
     for (const key of Object.keys(view)) view[key] += (want[key] - view[key]) * ease;
     camera.position.set(view.x, view.y, view.distance);
     camera.lookAt(view.x, view.y, 0);
-  }
-
-  let tail = null;
-  let tailSpeed = V();
-
-  function moveHair(dt) {
-    const head = current.bones.Head;
-    head.updateWorldMatrix(true, true);
-    const turned = head.getWorldQuaternion(Q());
-    const inverse = turned.clone().invert();
-
-    // A damped spring trailing a point below the head gives the hair its swing.
-    const anchor = onHead(0, -0.15, -0.08).applyMatrix4(head.matrixWorld);
-    tail ??= anchor.clone();
-    tailSpeed.addScaledVector(anchor.clone().sub(tail), 110 * dt).multiplyScalar(Math.exp(-7 * dt));
-    tail.addScaledVector(tailSpeed, dt);
-    const sway = tail.clone().sub(anchor).clampLength(0, 0.14);
-    uniforms.sway.value.copy(sway).applyQuaternion(inverse);
-
-    for (const c of curls) {
-      const pull = sway.clone().multiplyScalar(0.6).applyQuaternion(inverse);
-      c.speed.addScaledVector(pull.sub(c.offset), c.stiffness * dt).multiplyScalar(Math.exp(-6 * dt));
-      c.offset.addScaledVector(c.speed, dt).clampLength(0, 0.05);
-      c.mesh.position.copy(c.home).add(c.offset);
-    }
-
-    if (chain.length) {
-      let previous = onHead(0.085, 0.13, -0.05).applyMatrix4(head.matrixWorld);
-      const out = V(1, 0.1, -0.3).applyQuaternion(turned.clone().multiply(current.rest.Head.world.clone().invert()));
-      chain.forEach((link, i) => {
-        const length = 0.05;
-        if (link.fresh) {
-          link.pos.copy(previous).y -= length;
-          link.prev.copy(link.pos);
-          link.fresh = false;
-        }
-        const velocity = link.pos.clone().sub(link.prev).multiplyScalar(0.9);
-        link.prev.copy(link.pos);
-        link.pos.add(velocity).y -= 6 * dt * dt;
-        if (i < 3) link.pos.addScaledVector(out, 0.014); // stick out before falling
-        link.pos.sub(previous).setLength(length).add(previous);
-        link.mesh.position.copy(link.pos);
-        previous = link.pos;
-      });
-    }
+    kit.line.value = Math.min(Math.max(view.distance / FULL_BODY_DISTANCE, 0.45), 1.3);
   }
 
   function resize() {
@@ -435,7 +258,7 @@ export async function createAvatar(canvas) {
       current.root.updateMatrixWorld(true);
       place(alpha);
       current.root.updateMatrixWorld(true);
-      moveHair(step);
+      hair.move(step);
       moveChair(step);
       frameShot(step);
       renderer.render(scene, camera);

@@ -75,7 +75,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **What:** the male and female body meshes, skeletons and two hairstyles in `assets/models/`.
 - **Author and source:** Quaternius, <https://quaternius.itch.io/universal-base-characters> (downloaded 2027-01-01; ZIP SHA-256 `8b1e799844051f6606b4239600895f0cee493cb5dc724abb37a1297c90bd1287`).
 - **Licence:** CC0 1.0 — <https://creativecommons.org/publicdomain/zero/1.0/>. This is a pre-existing asset, not made during the hackathon.
-- **Changes:** textures, eyes, brows and lashes removed by `scripts/prepare-avatars.py`; posing, clothing colours, outline and the other hair styles are our own code.
+- **Changes:** textures, eyes, brows and lashes removed by `scripts/prepare-avatars.py`; posing, clothes, trainers, outlines and every hair style except "short" are our own code.
 
 No third-party images, audio or video are included in this repository.
 
