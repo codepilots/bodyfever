@@ -25,24 +25,26 @@ function angle3(a, b, c) {
 }
 
 /**
- * Wrap one frame. Every accessor throws HIDDEN if a landmark it needs is not
- * visible, so a game can never act on guessed joints.
+ * Wrap one frame. Accessors note any landmark that isn't visible in `missing`,
+ * so a game can ignore that reading (never act on guessed joints) and say why.
  */
-export const HIDDEN = Symbol("hidden");
-
 export function readPose(screen, world = screen, minVisibility = 0.5) {
+  const missing = new Set();
   const get = (list, name, side) => {
     const index = side === undefined ? IDX[name] : IDX[name][side];
     const point = list[index];
-    if (!point || (screen[index]?.visibility ?? 0) < minVisibility) throw HIDDEN;
-    return point;
+    if (!point || (screen[index]?.visibility ?? 0) < minVisibility) missing.add(index);
+    return point ?? { x: 0, y: 0, z: 0 };
   };
   const p = (name, side) => get(screen, name, side);
   const w = (name, side) => get(world, name, side);
   const midOf = (name) => mid(p(name, 0), p(name, 1));
   const torso = () => Math.max(dist(midOf("shoulder"), midOf("hip")), 1e-3);
 
+  const reach = () => Math.max(1.4 * dist(p("shoulder", 0), p("shoulder", 1)), 1e-3);
+
   const pose = {
+    missing,
     p,
     torso,
     mid: midOf,
@@ -73,7 +75,7 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
     // Nose offset from between the ears, in ear widths: head turned left/right.
     headTurn: () => {
       const ears = midOf("ear");
-      const width = Math.max(dist(p("ear", 0), p("ear", 1)), 0.05 * torso());
+      const width = Math.max(dist(p("ear", 0), p("ear", 1)), 0.01);
       return (p("nose").x - ears.x) / width;
     },
     // Tilt of the line through the ears.
@@ -82,8 +84,27 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
       const b = p("ear", 1);
       return deg(Math.atan2(a.y - b.y, Math.abs(a.x - b.x)));
     },
+    // The next three don't need hips, so they work seated or close to the camera.
+    // Their unit is an estimate of torso length from shoulder width.
+    rise: (a, b) => (b.y - a.y) / reach(),
+    span: (name) => dist(p(name, 0), p(name, 1)) / reach(),
+    // Upper arm away from straight down, and shoulder line away from level
+    // (positive = leaning towards the player's left).
+    armAngle: (s) => {
+      const shoulder = p("shoulder", s);
+      return angleDeg({ x: shoulder.x, y: shoulder.y + 1 }, shoulder, p("elbow", s));
+    },
+    shoulderTilt: () => {
+      const a = p("shoulder", 0);
+      const b = p("shoulder", 1);
+      return deg(Math.atan2(a.y - b.y, Math.abs(a.x - b.x)));
+    },
+    // How far the nose is off the middle of the shoulders, in shoulder widths.
+    headOffset: () => (p("nose").x - midOf("shoulder").x) / (reach() / 1.4),
     // How far apart two matching joints are, in torso lengths.
     gap: (name) => dist(p(name, 0), p(name, 1)) / torso(),
+    // Gap from shoulders up to ears, in shoulder widths (works without hips).
+    neck: () => (midOf("shoulder").y - midOf("ear").y) / Math.max(dist(p("shoulder", 0), p("shoulder", 1)), 1e-3),
     // Height of a above b, in torso lengths (positive = a is higher).
     above: (a, b) => (b.y - a.y) / torso(),
   };

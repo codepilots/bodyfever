@@ -29,19 +29,20 @@ const kneeRaise = (hint, rise, extra) =>
     ...extra,
   });
 
-const pullDown = (hint, minGap, extra) =>
+// `up` and `gap` are "above" and "gap" standing, "rise" and "span" seated.
+const pullDown = (hint, minGap, extra, up = "above", gap = "gap") =>
   reps(
     hint,
     [
-      (m) => both((s) => m.above(m.p("wrist", s), m.p("shoulder", s)) > 0.5 && m.elbow(s) > 140),
-      (m) => both((s) => m.elbow(s) < 100 && m.above(m.p("wrist", s), m.p("shoulder", s)) > -0.2) && m.gap("wrist") > minGap,
+      (m) => both((s) => m[up](m.p("wrist", s), m.p("shoulder", s)) > 0.5 && m.elbow(s) > 140),
+      (m) => both((s) => m.elbow(s) < 100 && m[up](m.p("wrist", s), m.p("shoulder", s)) > -0.2) && m[gap]("wrist") > minGap,
     ],
     extra,
   );
 
-const pressUp = (hint) =>
+const pressUp = (hint, up = "above") =>
   reps(hint, [
-    (m) => mean(m.elbow) < 100 && both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.5),
+    (m) => mean(m.elbow) < 100 && both((s) => Math.abs(m[up](m.p("wrist", s), m.p("shoulder", s))) < 0.5),
     (m) => mean(m.elbow) > 150,
   ]);
 
@@ -140,8 +141,8 @@ export const MOVES = {
     { sides: true, rough: true },
   ),
   "knee-lifts": kneeRaise("Knees up!", 0.45),
-  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.07, (m, d) => d.neck > -0.03], {
-    base: { neck: (m) => m.above(m.mid("ear"), m.mid("shoulder")) },
+  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.1, (m, d) => d.neck > -0.04], {
+    base: { neck: (m) => m.neck() },
     rough: true,
   }),
   "knee-bends": kneeBend("Bend those knees!", 135, 165),
@@ -247,6 +248,65 @@ const SAY = {
 };
 for (const [id, say] of Object.entries(SAY)) MOVES[id].say = say;
 MOVES["hip-marching"].ready = "SIT STILL";
+
+/** Moves that only need the head and shoulders, for players close to the camera. */
+export const HEAD_AND_SHOULDERS = ["neck-rotation", "neck-stretch", "upper-body-twist", "shoulder-rolls"];
+
+// Seated versions of arm and upper-body moves: same idea, but measured from the
+// shoulders and arms only, so they need no hips. The standing ones stay as above.
+const seatedHands = (m, s) => m.rise(m.p("wrist", s), m.p("shoulder", s));
+
+export const SEATED_VARIANTS = {
+  "sideways-bend": reps(
+    "Lean like a palm tree!",
+    [(m, d, s) => m.shoulderTilt() * (s ? -1 : 1) > 12, (m) => Math.abs(m.shoulderTilt()) < 5],
+    { sides: true, say: ["LEAN {side}", "BACK TO MIDDLE"] },
+  ),
+  posture: hold(
+    "Tall like royalty!",
+    (m) => Math.abs(m.shoulderTilt()) < 4 && Math.abs(m.headOffset()) < 0.12,
+    { say: ["SIT TALL"] },
+  ),
+  "biceps-curls": reps(
+    "Curl it up!",
+    [(m, d, s) => m.elbow(s) > 150 && m.armAngle(s) < 35, (m, d, s) => m.elbow(s) < 60 && m.armAngle(s) < 35],
+    { sides: true },
+  ),
+  "chest-stretch": hold(
+    "Open those arms wide!",
+    (m) => both((s) => m.armAngle(s) > 70 && m.armAngle(s) < 115 && m.elbow(s) > 140),
+  ),
+  "upper-back-stretch": hold(
+    "Hug a giant beach ball!",
+    (m) => m.span("wrist") < 0.3 && both((s) => Math.abs(seatedHands(m, s)) < 0.35),
+    { rough: true },
+  ),
+  "tricep-stretch": hold(
+    "Scratch your own back!",
+    (m) => either((s) => m.rise(m.p("elbow", s), m.p("shoulder", s)) > 0.3 && m.elbow(s) < 60),
+  ),
+  "press-up": pressUp("Push it away!", "rise"),
+  "pull-up": pullDown("Pull yourself up (bar imaginary)!", 0, { rough: true }, "rise", "span"),
+  "wide-pull-up": pullDown("Wide grip, pull!", 1.4, { rough: true }, "rise", "span"),
+  "bench-dip": reps(
+    "Hands behind, dip!",
+    [
+      (m) => mean(m.elbow) < 110 && both((s) => seatedHands(m, s) < -0.3),
+      (m) => mean(m.elbow) > 155 && both((s) => seatedHands(m, s) < -0.5),
+    ],
+    { rough: true },
+  ),
+};
+// Each seated version says the same as its standing one unless set above.
+const SAME_AS = { "press-up": "standing-press-up" };
+for (const [id, move] of Object.entries(SEATED_VARIANTS)) {
+  move.say ??= MOVES[SAME_AS[id] ?? id].say;
+  move.standing = SAME_AS[id] ?? id;
+  MOVES[`seated-${id}`] = move;
+}
+
+/** Moves that need only head, shoulders and arms, so they work sitting down. */
+export const SEATED = [...HEAD_AND_SHOULDERS, ...Object.keys(SEATED_VARIANTS).map((id) => `seated-${id}`)];
 
 /** Entries in the data file that are videos to watch, not moves to detect. */
 export const isVideo = (pageId, id) =>

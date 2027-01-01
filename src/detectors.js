@@ -1,7 +1,5 @@
 // Runs one move from moves.js over a stream of frames. No DOM.
 
-import { HIDDEN } from "./signals.js";
-
 // A condition must hold for this many frames in a row: never score off one frame.
 const CONFIRM_FRAMES = 2;
 const BASE_FRAMES = 5;
@@ -34,7 +32,10 @@ export function createMoveDetector(move) {
     return busy >= 0 ? busy : nextSide;
   };
 
+  let missing = new Set(); // joints that stopped the last frame being read
+
   const result = (visible, counted = false) => ({
+    missing: visible ? [] : [...missing],
     side: current(),
     step: tracks[current()].step,
     holding: held > CONFIRM_FRAMES,
@@ -45,19 +46,19 @@ export function createMoveDetector(move) {
     calibrating: Boolean(move.base) && !base,
   });
 
-  function attempt(fn) {
-    try {
-      return { visible: true, value: fn() };
-    } catch (err) {
-      if (err !== HIDDEN) throw err;
-      return { visible: false, value: false };
-    }
+  function attempt(pose, fn) {
+    pose.missing.clear();
+    const value = fn();
+    if (!pose.missing.size) return { visible: true, value };
+    for (const i of pose.missing) missing.add(i);
+    return { visible: false, value: false };
   }
 
   /** @param pose from readPose(), or null when nobody is in view. */
   function update(pose, timeMs) {
     const dt = lastTime === null ? 0 : Math.min((timeMs - lastTime) / 1000, MAX_DT);
     lastTime = timeMs;
+    missing = new Set();
     if (!pose) {
       for (const t of tracks) t.frames = 0;
       held = 0;
@@ -66,7 +67,7 @@ export function createMoveDetector(move) {
 
     let delta = {};
     if (move.base) {
-      const read = attempt(() => {
+      const read = attempt(pose, () => {
         const ready = !move.baseWhen || move.baseWhen(pose);
         const values = Object.entries(move.base).map(([k, fn]) => [k, fn(pose)]);
         return { ready, values: Object.fromEntries(values) };
@@ -87,10 +88,10 @@ export function createMoveDetector(move) {
     }
 
     if (move.hold) {
-      const { visible, value } = attempt(() => move.hold(pose, delta));
+      const { visible, value } = attempt(pose, () => move.hold(pose, delta));
       held = value ? held + 1 : 0;
       if (held > CONFIRM_FRAMES) progress += dt;
-      const first = move.first && !value ? attempt(() => move.first.test(pose)) : null;
+      const first = move.first && !value ? attempt(pose, () => move.first.test(pose)) : null;
       return { ...result(visible), needsFirst: Boolean(first?.visible && !first.value) };
     }
 
@@ -98,7 +99,7 @@ export function createMoveDetector(move) {
     let counted = false;
     for (const side of sides) {
       const track = tracks[side];
-      const { visible, value } = attempt(() => move.steps[track.step](pose, delta, side));
+      const { visible, value } = attempt(pose, () => move.steps[track.step](pose, delta, side));
       anyVisible ||= visible;
       track.frames = value ? track.frames + 1 : 0;
       if (track.frames < CONFIRM_FRAMES) continue;

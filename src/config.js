@@ -12,3 +12,11 @@ export const POSE_MODEL_URLS = {
 };
 
 export const DEFAULT_POSE_MODEL = "lite";
+
+// Avatar renderer (three.js, MIT). index.html maps the bare "three" import.
+export const THREE_URL = "three";
+export const GLTF_LOADER_URL = "three/addons/loaders/GLTFLoader.js";
+
+// On-device body guess (face-api, MIT).
+export const FACE_API_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.esm.js";
+export const FACE_MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";

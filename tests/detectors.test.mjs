@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { angleDeg } from "../src/geometry.js";
 import { createMoveDetector } from "../src/detectors.js";
+import { avatarTargets } from "../src/avatar-pose.js";
+import { framingHint } from "../src/framing.js";
 import { readPose } from "../src/signals.js";
-import { MOVES, isVideo } from "../src/moves.js";
+import { HEAD_AND_SHOULDERS, MOVES, SEATED, isVideo } from "../src/moves.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/nhs-exercises.json", import.meta.url)));
 
@@ -94,6 +96,78 @@ test("a hold asks for its first position until the player is in it", () => {
   assert.equal(detector.update(readPose(wide), 100).needsFirst, false);
 });
 
+test("the avatar mirrors the player and relaxes hidden limbs", () => {
+  const pose = standing();
+  pose[13] = { x: 0.75, y: 0.25, z: 0, visibility: 0.95 }; // left arm straight out
+  pose[28].visibility = 0.1;
+  const world = pose.map((l) => ({ ...l, x: l.x - 0.5, y: l.y - 0.5 }));
+  const mirrored = avatarTargets(pose, world, true);
+  assert.ok(mirrored.bones.upperarm_r[0] < -0.1, "shows on the screen's left");
+  assert.equal(mirrored.bones.calf_l, null);
+  assert.ok(avatarTargets(pose, world, false).bones.upperarm_l[0] > 0.1);
+});
+
+test("names the hidden joints and how to get them in frame", () => {
+  const cut = standing();
+  for (const i of [27, 28]) Object.assign(cut[i], { y: 1.1, visibility: 0.1 });
+  const out = run(MOVES.squat, [cut]);
+  assert.equal(out.visible, false);
+  assert.equal(framingHint(out.missing, cut), "CAN'T SEE YOUR FEET — STEP BACK OR TILT THE CAMERA DOWN");
+  assert.match(framingHint([15], Object.assign(standing(), { 15: { x: 1.05, y: 0.5 } })), /HANDS — MOVE TO YOUR RIGHT/);
+  assert.equal(framingHint([], cut), "");
+});
+
+test("head-and-shoulders moves play with nothing else in view", () => {
+  const close = standing();
+  close.forEach((l, i) => {
+    if (![0, 7, 8, 11, 12].includes(i)) l.visibility = 0.1;
+  });
+  for (const id of HEAD_AND_SHOULDERS) {
+    const out = run(MOVES[id], Array(8).fill(close));
+    assert.equal(out.visible, true, `${id} needs ${out.missing}`);
+  }
+});
+
+test("seated versions sit alongside the standing ones", () => {
+  for (const [id, move] of Object.entries(MOVES)) {
+    if (move.standing) assert.ok(MOVES[move.standing] && MOVES[move.standing] !== move, id);
+  }
+  assert.ok(MOVES["biceps-curls"] && MOVES["seated-biceps-curls"]);
+});
+
+test("seated moves never need hips or legs", () => {
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const upper = [0, 7, 8, 11, 12, 13, 14, 15, 16];
+  // Random poses, so that every branch of every condition gets evaluated.
+  const poses = Array.from({ length: 2000 }, () =>
+    standing().map((l, i) => ({ x: random(), y: random(), z: random() - 0.5, visibility: upper.includes(i) ? 1 : 0 })),
+  );
+  for (const id of SEATED) {
+    const move = MOVES[id];
+    const tests = [...(move.steps ?? [move.hold]), ...Object.values(move.base ?? {}), move.first?.test].filter(Boolean);
+    for (const frame of poses) {
+      const pose = readPose(frame);
+      for (const check of tests) for (const side of [0, 1]) check(pose, { neck: 0 }, side);
+      assert.deepEqual([...pose.missing], [], id);
+    }
+  }
+});
+
+test("the avatar is told what is in the picture and when the player sits", () => {
+  const world = (pose) => pose.map((l) => ({ ...l, x: l.x - 0.5, y: l.y - 0.5 }));
+  const close = standing();
+  close.forEach((l, i) => i > 16 && Object.assign(l, { visibility: 0.1 }));
+  const upper = avatarTargets(close, world(close));
+  assert.ok(upper.inView.includes("Head") && !upper.inView.some((n) => n.startsWith("thigh")));
+  assert.equal(upper.seated, false);
+
+  const sat = standing();
+  for (const i of [25, 26]) sat[i].y = 0.55;
+  assert.equal(avatarTargets(sat, world(sat)).seated, true);
+  assert.equal(avatarTargets(standing(), world(standing())).seated, false);
+});
+
 test("counts one squat per down -> up cycle", () => {
   const frames = [175, 120, 90, 90, 90, 130, 175, 175, 175].map(knees);
   assert.equal(run(MOVES.squat, frames).progress, 1);
@@ -132,7 +206,7 @@ test("a baseline move measures from where the player started", () => {
 test("standing still scores nothing except on the stand-still game", () => {
   for (const [id, move] of Object.entries(MOVES)) {
     const out = run(move, Array(60).fill(standing()));
-    if (id === "posture") assert.ok(out.done);
+    if (id === "posture" || id === "seated-posture") assert.ok(out.done);
     else assert.equal(out.progress, 0, id);
   }
 });

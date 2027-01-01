@@ -52,6 +52,16 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **Role:** in-browser body landmark detection (33 landmarks + 3D world landmarks) for the exercise detectors.
 - **Docs:** <https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker>
 
+### three.js
+
+- **Package:** `three` `0.188.0`, loaded from jsDelivr. **Licence:** MIT.
+- **Role:** renders the player's avatar.
+
+### face-api (body guess)
+
+- **Package:** `@vladmandic/face-api` `1.7.15` (bundles TensorFlow.js, Apache-2.0), loaded from jsDelivr. **Licence:** MIT.
+- **Model:** its `age_gender_model` (about 430 KB). **Role:** guesses which avatar body to start with, on the device; only the gender output is used, nothing is stored or sent, and the player can override it. It can be wrong.
+
 ### Gemini API (Google)
 
 - **What it is:** runtime generation of microgame parameters from today's news (called server-side; the API key never ships in browser code).
@@ -59,7 +69,14 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 
 ## Assets
 
-No third-party images, audio or video assets are included in this repository.
+### Quaternius — Universal Base Characters (Standard)
+
+- **What:** the male and female body meshes, skeletons and two hairstyles in `assets/models/`.
+- **Author and source:** Quaternius, <https://quaternius.itch.io/universal-base-characters> (downloaded 2027-01-01; ZIP SHA-256 `8b1e799844051f6606b4239600895f0cee493cb5dc724abb37a1297c90bd1287`).
+- **Licence:** CC0 1.0 — <https://creativecommons.org/publicdomain/zero/1.0/>. This is a pre-existing asset, not made during the hackathon.
+- **Changes:** textures, eyes, brows and lashes removed by `scripts/prepare-avatars.py`; posing, clothing colours, outline and the other hair styles are our own code.
+
+No third-party images, audio or video are included in this repository.
 
 For one-off development verification of the pose pipeline (not part of the app, not committed), a photo from Wikimedia Commons was used locally: "TRX exercise Squat 2.jpg" by PTPioneer, CC BY 2.0, <https://commons.wikimedia.org/wiki/File:TRX_exercise_Squat_2.jpg> (via <https://www.flickr.com/photos/182613284@N02/48834308796/>).
 

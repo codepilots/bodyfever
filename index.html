@@ -7,6 +7,14 @@
     <title>Bodyfever — webcam fitness microgames</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="show.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
     <main class="wrap">
@@ -23,6 +31,7 @@
       <section class="stage" id="stage">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
+        <canvas id="avatar" aria-label="Your avatar"></canvas>
 
         <div class="hud" aria-live="polite">
           <div class="game-name">MINIGAME</div>
@@ -34,6 +43,13 @@
         </div>
 
         <div class="direction" id="direction" aria-live="assertive"></div>
+        <div class="fix" id="fix" aria-live="polite"></div>
+        <div class="offer" id="offer" role="dialog" aria-label="Suggested moves" hidden>
+          <p>I can’t see your hips. Sitting down or close up?</p>
+          <button type="button" id="offer-seated">SEATED MOVES (HEAD AND ARMS)</button>
+          <button type="button" id="offer-yes">HEAD AND SHOULDERS ONLY</button>
+          <button type="button" id="offer-no">NO, I’LL STEP BACK</button>
+        </div>
 
         <section id="broadcast" hidden>
           <div id="scene" hidden>
@@ -50,7 +66,7 @@
               Pick a move, get yourself in frame and beat the target. Only do moves that feel comfortable.
             </p>
             <button id="start-btn" type="button">START CAMERA</button>
-            <p class="gate-status" id="gate-status">Camera stays on this device.</p>
+            <p class="gate-status" id="gate-status">Camera stays on this device. Your avatar’s body is guessed there too; change it below any time.</p>
             <p class="gate-error" id="gate-error" role="alert"></p>
           </div>
         </div>
@@ -66,12 +82,35 @@
       <div class="move-controls">
         <label>Move <select id="move-select"></select></label>
         <button id="next-btn" type="button">RANDOM MOVE</button>
+        <button id="seated-btn" type="button">SEATED MOVES</button>
+        <button id="all-btn" type="button" hidden>SHOW ALL MOVES</button>
         <a id="move-link" target="_blank" rel="noopener">About this move (NHS)</a>
       </div>
       <details class="videos">
         <summary>NHS videos</summary>
         <ul id="video-list"></ul>
       </details>
+
+      <div class="move-controls">
+        <label>Avatar
+          <select id="body-select">
+            <option value="auto">Auto guess</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </select>
+        </label>
+        <label>Hair <select id="hair-select"></select></label>
+        <label>Hair colour <input id="hair-color" type="color" value="#3b2418" /></label>
+        <label>Skin
+          <select id="skin-select">
+            <option value="#f2c9a8">Tone 1</option>
+            <option value="#dba47c">Tone 2</option>
+            <option value="#c68a63" selected>Tone 3</option>
+            <option value="#9a6340">Tone 4</option>
+            <option value="#6b422b">Tone 5</option>
+          </select>
+        </label>
+      </div>
 
       <div class="camera-controls" id="camera-controls" hidden>
         <label id="camera-field" hidden>Camera <select id="camera-select"></select></label>
@@ -80,7 +119,8 @@
 
       <footer class="foot">
         <a href="https://en.wikipedia.org/wiki/Portal:Current_events">Wikipedia contributors, CC BY-SA 4.0</a> · Wikimedia pageviews (CC0)<br />
-        Pose: MediaPipe Pose Landmarker (Apache-2.0) · runs on-device<br />
+        Pose: MediaPipe Pose Landmarker (Apache-2.0) · avatar: three.js (MIT), Quaternius characters (CC0) ·
+        body guess: face-api (MIT) · runs on-device<br />
         Move names and links from NHS Live Well. Contains public sector information licensed under the
         <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
         Not endorsed by the NHS.

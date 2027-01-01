@@ -2,9 +2,13 @@ import { broadcast } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
 
+import { avatarTargets } from "./avatar-pose.js";
+import { createAvatar, HAIR_STYLES } from "./avatar.js";
+import { createBodyGuesser } from "./gender.js";
 import { createPoseLandmarker } from "./pose.js";
+import { framingHint } from "./framing.js";
 import { createMoveDetector } from "./detectors.js";
-import { MOVES, isVideo } from "./moves.js";
+import { HEAD_AND_SHOULDERS, MOVES, SEATED, isVideo } from "./moves.js";
 import { readPose } from "./signals.js";
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +30,18 @@ const els = {
   videoList: $("video-list"),
   person: $("person"),
   direction: $("direction"),
+  avatar: $("avatar"),
+  fix: $("fix"),
+  offer: $("offer"),
+  offerYes: $("offer-yes"),
+  offerNo: $("offer-no"),
+  all: $("all-btn"),
+  seated: $("seated-btn"),
+  offerSeated: $("offer-seated"),
+  bodySelect: $("body-select"),
+  hairSelect: $("hair-select"),
+  hairColor: $("hair-color"),
+  skinSelect: $("skin-select"),
   controls: $("camera-controls"),
   cameraField: $("camera-field"),
   cameraSelect: $("camera-select"),
@@ -37,6 +53,23 @@ let detector = null;
 let move = null;
 let moveId = "";
 let praiseUntil = 0;
+
+// The camera shows until the player is in frame, then the avatar takes over.
+const FRAMES_TO_SWITCH = 8;
+const LOST_MS = 500; // long enough to ignore a flicker
+let avatar = null;
+let guessBody = null;
+let guessedBody = null;
+let guessing = false;
+let framesInView = 0;
+let lastSeen = 0; // last time everything the move needs was visible
+let lastTick = 0;
+
+// Offered when only head and shoulders have been in view for a while.
+const CLOSE_UP_MS = 2500;
+let closeSince = null;
+let offerDeclined = false;
+let allowed = Object.keys(MOVES);
 const links = new Map(); // move id -> NHS page
 let landmarker = null;
 let poseModule = null;
@@ -47,13 +80,107 @@ let lastVideoTime = -1;
 let starting = false;
 
 els.start.addEventListener("click", start);
+els.hairSelect.replaceChildren(
+  new Option("Match avatar", ""),
+  ...HAIR_STYLES.map((s) => new Option(s[0].toUpperCase() + s.slice(1), s)),
+);
+for (const el of [els.bodySelect, els.hairSelect, els.hairColor, els.skinSelect]) {
+  el.addEventListener("input", applyLook);
+}
 els.moveSelect.addEventListener("change", () => selectMove(els.moveSelect.value));
 els.next.addEventListener("click", () => {
-  const others = Object.keys(MOVES).filter((id) => id !== moveId);
+  const others = allowed.filter((id) => id !== moveId);
   selectMove(others[Math.floor(Math.random() * others.length)]);
 });
 els.cameraSelect.addEventListener("change", switchCamera);
 els.zoom.addEventListener("input", () => setZoom(Number(els.zoom.value)));
+
+function applyLook() {
+  const choice = els.bodySelect.value;
+  const body = choice === "auto" ? (guessedBody ?? "female") : choice;
+  els.bodySelect.options[0].text = guessedBody ? `Auto guess (${guessedBody})` : "Auto guess";
+  avatar?.setLook({
+    body,
+    hair: els.hairSelect.value || (body === "female" ? "ponytail" : "short"),
+    hairColor: els.hairColor.value,
+    skinColor: els.skinSelect.value,
+  });
+}
+
+// Both are optional extras: if either fails, the game carries on without it.
+function loadAvatar() {
+  if (avatar) return;
+  createAvatar(els.avatar)
+    .then((created) => {
+      avatar = created;
+      applyLook();
+    })
+    .catch((err) => console.warn("[bodyfever] avatar unavailable, keeping the camera view", err));
+  createBodyGuesser()
+    .then((guess) => (guessBody = guess))
+    .catch((err) => console.warn("[bodyfever] body guess unavailable", err));
+}
+
+function tryGuess(landmarks) {
+  if (!guessBody || guessedBody || guessing || els.bodySelect.value !== "auto") return;
+  guessing = true;
+  guessBody(els.video, landmarks)
+    .then((body) => {
+      if (!body) return;
+      guessedBody = body;
+      applyLook();
+    })
+    .catch((err) => console.warn("[bodyfever] body guess failed", err))
+    .finally(() => (guessing = false));
+}
+
+function showCamera() {
+  framesInView = 0;
+  els.stage.classList.remove("avatar-on");
+}
+
+els.offerYes.addEventListener("click", () => limitMoves(HEAD_AND_SHOULDERS));
+els.offerSeated.addEventListener("click", () => limitMoves(SEATED));
+els.seated.addEventListener("click", () => limitMoves(SEATED));
+els.offerNo.addEventListener("click", () => {
+  offerDeclined = true;
+  els.offer.hidden = true;
+});
+els.all.addEventListener("click", () => {
+  offerDeclined = false;
+  limitMoves(Object.keys(MOVES));
+});
+
+function limitMoves(ids) {
+  allowed = ids;
+  els.offer.hidden = true;
+  els.all.hidden = ids.length === Object.keys(MOVES).length;
+  els.seated.hidden = ids === SEATED;
+  markAllowed();
+  if (!ids.includes(moveId)) selectMove(ids[0]);
+}
+
+function markAllowed() {
+  for (const option of els.moveSelect.querySelectorAll("option")) {
+    option.disabled = option.hidden = !allowed.includes(option.value);
+  }
+  for (const group of els.moveSelect.querySelectorAll("optgroup")) {
+    group.hidden = [...group.children].every((o) => o.disabled);
+  }
+}
+
+function checkCloseUp(landmarks) {
+  const seen = (i) => (landmarks?.[i]?.visibility ?? 0) >= 0.5;
+  const closeUp = seen(0) && seen(11) && seen(12) && !seen(23) && !seen(24);
+  if (!closeUp) {
+    closeSince = null;
+    els.offer.hidden = true;
+    return;
+  }
+  closeSince ??= performance.now();
+  const limited = allowed.length < Object.keys(MOVES).length;
+  els.offer.hidden = limited || offerDeclined || performance.now() - closeSince < CLOSE_UP_MS;
+}
 
 selectMove("squat");
 loadMoveList().catch((err) => console.error("[bodyfever] move list failed", err));
@@ -68,6 +195,8 @@ function selectMove(id) {
   els.unit.textContent = move.hold ? `OF ${move.target} SECONDS` : `OF ${move.target} REPS`;
   els.reps.textContent = "0";
   praiseUntil = 0;
+  showCamera();
+  els.fix.textContent = "";
   direct(move.first?.say ?? move.say[0].replace("{side}", "LEFT"));
   els.moveLink.hidden = !links.has(id);
   if (links.has(id)) els.moveLink.href = links.get(id);
@@ -97,7 +226,16 @@ async function loadMoveList() {
     }
     if (group.children.length) groups.push(group);
   }
-  els.moveSelect.replaceChildren(...groups);
+  const seated = document.createElement("optgroup");
+  seated.label = "Seated versions";
+  for (const [id, move] of Object.entries(MOVES)) {
+    if (!move.standing) continue;
+    links.set(id, links.get(move.standing));
+    const name = id.replaceAll("-", " ");
+    seated.append(new Option(name[0].toUpperCase() + name.slice(1), id));
+  }
+  els.moveSelect.replaceChildren(...groups, seated);
+  markAllowed();
   selectMove(moveId);
 }
 
@@ -119,6 +257,8 @@ async function start() {
     setGateStatus("Requesting camera…");
     await openCamera();
     detector.reset();
+    showCamera();
+    loadAvatar();
     els.gate.hidden = true;
     els.stage.classList.add("live");
     lastVideoTime = -1;
@@ -243,6 +383,9 @@ function setGateStatus(text) {
 
 function loop() {
   rafId = requestAnimationFrame(loop);
+  const now = performance.now();
+  if (els.stage.classList.contains("avatar-on")) avatar.render((now - lastTick) / 1000);
+  lastTick = now;
   const video = els.video;
   const canvas = els.canvas;
   if (video.readyState < 2 || video.videoWidth === 0) return;
@@ -276,16 +419,47 @@ function loop() {
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
   broadcast(pose, performance.now());
-  showProgress(detector.update(pose, performance.now()), Boolean(landmarks));
+  const out = detector.update(pose, performance.now());
+  const inFrame = Boolean(landmarks) && out.visible;
+  updateView(landmarks, result.worldLandmarks?.[0], inFrame || out.done);
+  showProgress(out, Boolean(landmarks), landmarks);
+  checkCloseUp(landmarks);
 }
 
-function showProgress(out, playerFound) {
+// Avatar while the move can see what it needs; camera when it can't.
+function updateView(landmarks, world, inFrame) {
+  const now = performance.now();
+  if (landmarks && world) {
+    tryGuess(landmarks);
+    avatar?.setPose(avatarTargets(landmarks, world, !els.stage.classList.contains("rear")));
+  }
+  if (inFrame) {
+    lastSeen = now;
+    framesInView += 1;
+    if (avatar && framesInView >= FRAMES_TO_SWITCH) els.stage.classList.add("avatar-on");
+  } else {
+    framesInView = 0;
+    if (now - lastSeen > LOST_MS) showCamera();
+  }
+}
+
+function showProgress(out, playerFound, landmarks) {
   els.person.textContent = playerFound ? "PLAYER LOCKED" : "NO PLAYER — STEP BACK";
   els.person.dataset.on = playerFound ? "1" : "0";
   els.reps.textContent = String(Math.floor(out.progress));
   if (out.counted) praiseUntil = performance.now() + 600;
 
+  // While the avatar is still up, a brief dropout isn't worth shouting about.
+  const flicker = (!playerFound || !out.visible) && els.stage.classList.contains("avatar-on");
+  els.fix.textContent =
+    out.done || flicker || out.visible
+      ? ""
+      : playerFound
+        ? framingHint(out.missing, landmarks)
+        : "GET YOUR WHOLE BODY IN THE PICTURE";
+
   if (out.done) direct("YOU WIN!", "good");
+  else if (flicker) return;
   else if (!playerFound) direct("STEP INTO VIEW", "warn");
   else if (!out.visible) direct("SHOW MORE OF YOU", "warn");
   else if (out.calibrating) direct(move.ready ?? "STAND STILL", "warn");
