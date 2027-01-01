@@ -26,6 +26,10 @@ Avoid-list framing: pitch it as a **game** ("WarioWare-style microgame collectio
 - GDELT DOC API was considered (unrestricted use, citation) but returned HTTP 429 on every probe; not used as primary.
 - NewsAPI.org free tier: avoided — terms forbid production/staging use.
 
+## Credits
+
+See [CREDITS.md](CREDITS.md) for third-party libraries, models and data sources with licences and attribution.
+
 ## Status
 
 - 2027-01-01: project created, repo initialised. No application code yet.
