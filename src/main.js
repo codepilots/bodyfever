@@ -46,6 +46,11 @@ const els = {
   controls: $("camera-controls"),
   cameraField: $("camera-field"),
   cameraSelect: $("camera-select"),
+  cameraShape: $("camera-shape"),
+  cameraOff: $("camera-off"),
+  settingsStart: $("settings-start"),
+  settingsStatus: $("settings-camera-status"),
+  settingsError: $("settings-camera-error"),
   zoomField: $("zoom-field"),
   zoom: $("zoom"),
 };
@@ -95,6 +100,7 @@ let lastVideoTime = -1;
 let starting = false;
 
 els.start.addEventListener("click", start);
+els.settingsStart.addEventListener("click", start);
 els.hairSelect.replaceChildren(
   new Option("Match avatar", ""),
   ...HAIR_STYLES.map((s) => new Option(s[0].toUpperCase() + s.slice(1), s)),
@@ -116,6 +122,11 @@ els.next.addEventListener("click", () => {
   selectMove(others[Math.floor(Math.random() * others.length)]);
 });
 els.cameraSelect.addEventListener("change", switchCamera);
+els.cameraShape.value = saved.cameraShape;
+els.cameraShape.addEventListener("change", () => {
+  saveSettings({ cameraShape: els.cameraShape.value });
+  if (els.stage.classList.contains("live")) switchCamera();
+});
 els.zoom.addEventListener("input", () => setZoom(Number(els.zoom.value)));
 
 function applyLook() {
@@ -268,8 +279,8 @@ async function loadMoveList() {
 async function start() {
   if (starting) return;
   starting = true;
-  els.start.disabled = true;
-  els.gateError.textContent = "";
+  for (const el of [els.start, els.settingsStart, els.cameraShape]) el.disabled = true;
+  setGateError("");
   try {
     if (!landmarker) {
       setGateStatus("Loading pose model (first load downloads ~20 MB)…");
@@ -291,17 +302,18 @@ async function start() {
     showCamera();
     loadAvatar();
     els.gate.hidden = true;
+    els.cameraOff.hidden = true;
     els.stage.classList.add("live");
     lastVideoTime = -1;
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
   } catch (err) {
     console.error("[bodyfever] start failed", err);
-    els.gateError.textContent = describeError(err);
+    setGateError(describeError(err));
     setGateStatus("Camera stays on this device.");
   } finally {
     starting = false;
-    els.start.disabled = false;
+    for (const el of [els.start, els.settingsStart, els.cameraShape]) el.disabled = false;
   }
 }
 
@@ -317,7 +329,7 @@ async function openCamera(deviceId) {
 
 async function switchCamera() {
   const previous = stream?.getVideoTracks()[0]?.getSettings().deviceId;
-  els.cameraSelect.disabled = true;
+  els.cameraSelect.disabled = els.cameraShape.disabled = true;
   try {
     await openCamera(els.cameraSelect.value);
   } catch (err) {
@@ -327,13 +339,14 @@ async function switchCamera() {
     } catch (fallbackErr) {
       // Neither camera opens: go back to the start gate with a retry button.
       els.gate.hidden = false;
+      els.cameraOff.hidden = false;
       els.stage.classList.remove("live");
       els.controls.hidden = true;
       cancelAnimationFrame(rafId);
-      els.gateError.textContent = describeError(fallbackErr);
+      setGateError(describeError(fallbackErr));
     }
   } finally {
-    els.cameraSelect.disabled = false;
+    els.cameraSelect.disabled = els.cameraShape.disabled = false;
   }
 }
 
@@ -384,12 +397,13 @@ async function getCameraStream(deviceId) {
     throw err;
   }
   // Phone sensors are 4:3, so 16:9 video can crop the view. Webcams are usually 16:9.
-  const phone = matchMedia("(pointer: coarse)").matches;
+  const shape = settings().cameraShape;
+  const fourThree = shape === "auto" ? matchMedia("(pointer: coarse)").matches : shape === "4:3";
   return navigator.mediaDevices.getUserMedia({
     video: {
-      width: { ideal: phone ? 1024 : 1280 },
-      height: { ideal: phone ? 768 : 720 },
-      aspectRatio: { ideal: phone ? 4 / 3 : 16 / 9 },
+      width: { ideal: fourThree ? 1024 : 1280 },
+      height: { ideal: fourThree ? 768 : 720 },
+      aspectRatio: { ideal: fourThree ? 4 / 3 : 16 / 9 },
       ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
       zoom: true, // asks for zoom control; ignored by cameras without it
     },
@@ -415,7 +429,11 @@ function describeError(err) {
 }
 
 function setGateStatus(text) {
-  els.gateStatus.textContent = text;
+  els.gateStatus.textContent = els.settingsStatus.textContent = text;
+}
+
+function setGateError(text) {
+  els.gateError.textContent = els.settingsError.textContent = text;
 }
 
 let trackedPoints;

@@ -3,7 +3,7 @@ import {newsFeed} from "./news-feeds.js";
 const KEY="bodyfever.settings.v1";
 const defaults={
   feed:"mixed", body:"auto", hair:"", hairColor:"#3b2418", skin:"#c68a63",
-  muted:false, camera:"", zoom:null, practiceMove:"squat", practiceMode:"all"
+  muted:false, camera:"", cameraShape:"auto", zoom:null, practiceMove:"squat", practiceMode:"all"
 };
 
 function choice(value,allowed,fallback){
@@ -25,6 +25,7 @@ export function normalizeSettings(value={}){
     skin:choice(value.skin,["#f2c9a8","#dba47c","#c68a63","#9a6340","#6b422b"],defaults.skin),
     muted:value.muted===true,
     camera:string(value.camera,defaults.camera),
+    cameraShape:choice(value.cameraShape,["auto","4:3","16:9"],defaults.cameraShape),
     zoom:typeof value.zoom==="number" && Number.isFinite(value.zoom) && value.zoom>=0?value.zoom:null,
     practiceMove:string(value.practiceMove,defaults.practiceMove),
     practiceMode:choice(value.practiceMode,["all","seated","head"],defaults.practiceMode)

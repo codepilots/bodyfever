@@ -165,7 +165,17 @@
           </section>
           <section class="settings-card">
             <h3>Camera</h3>
-            <p class="settings-help">Start the camera to see the available devices and zoom controls.</p>
+            <label for="camera-shape">Camera shape</label>
+            <select id="camera-shape">
+              <option value="auto">Automatic</option>
+              <option value="4:3">4:3 (often wider on phones)</option>
+              <option value="16:9">16:9 (often wider on webcams)</option>
+            </select>
+            <div id="camera-off">
+              <p class="settings-help" id="settings-camera-status" role="status">Start the camera to choose a device and zoom.</p>
+              <button type="button" id="settings-start">START CAMERA</button>
+              <p class="gate-error" id="settings-camera-error" role="alert"></p>
+            </div>
             <div class="camera-controls" id="camera-controls" hidden>
               <label id="camera-field" hidden>Camera <select id="camera-select"></select></label>
               <label id="zoom-field" hidden>Zoom <input id="zoom" type="range" /></label>
