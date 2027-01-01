@@ -63,8 +63,12 @@ test("the desk refuses anything that breaks the show's rules",async()=>{
   const good=i=>({...rows[i],headline:i+1,challenge:nameOf(library.get(props[i])),prop:props[i],backdrop:sets[i]});
   const refused=async args=>assert.ok((await room.use("add_game",args)).error,JSON.stringify(args));
   for(const bad of [{headline:99},{move:"posture"},{template:"constructor"},{speed:9},{target:100},{prop:"nope"},{prop:sets[0]},
-    {title:"x".repeat(29)},{challenge:"A deadly crash"},{challenge:"Lift the wrong thing!"},{win:""}]) await refused({...good(0),...bad});
-  assert.equal((await room.use("add_game",good(0))).needed,4);
+    {title:"x".repeat(29)},{challenge:"A deadly crash"},{challenge:"Lift the wrong thing!"},{win:""},
+    {hitSound:"../speech/anything"},{hitSound:"newsflash"},{hitSound:"goal"},{storySound:"tumble"}]) await refused({...good(0),...bad});
+  assert.ok((await room.use("search_sounds",{query:"rail travel"})).found.some(sound=>sound.id==="train"));
+  assert.equal((await room.use("add_game",{...good(0),hitSound:"whoosh",storySound:"airplane"})).needed,4);
+  assert.equal(room.games()[0].hitSound,"whoosh");
+  assert.equal(room.games()[0].storySound,"airplane");
   const many=(await room.use("add_game",{...good(1),move:"posture",win:"A deadly crash",prop:"nope"})).error;
   for(const part of [/can now use only/,/"deadly"/,/No prop/]) assert.match(many,part,"every problem is reported");
   for(const same of [{prop:props[0]},{template:"launch",move:"calf-raises"}]) await refused({...good(1),...same});

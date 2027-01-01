@@ -9,11 +9,13 @@ test("punchlines are checked, and the director's are kept when they fail",async(
   const reply=rows=>async()=>({parts:[{text:JSON.stringify(rows)}]});
   const store=library(), art={shapes:[]};
   const [better]=await punchUp([game],["News"],{library:store,artist:async()=>art,
-    write:reply([{round:1,shout:"thomp!",win:ending("An owl moved in"),miss:ending("x".repeat(80),{scene:"explode"})}])});
+    write:reply([{round:1,shout:"thomp!",win:ending("An owl moved in",{sound:"celebrate"}),miss:ending("x".repeat(80),{scene:"explode",sound:"spark"})}])});
   assert.deepEqual(better.lines,["Stack the books!","An owl moved in","A spare line works"]);
   assert.equal(better.big.shout,"THOMP!");
   assert.equal(better.big.win.scene,"tower");
+  assert.equal(better.big.win.sound,"celebrate");
   assert.equal(better.big.miss.scene,undefined);
+  assert.equal(better.big.miss.sound,undefined);
   assert.equal(better.big.win.extra.name,"garden shed");
   const [noArt]=await punchUp([game],["News"],{library:library(),artist:async()=>{ throw Error(); },write:reply([{round:1,win:ending("An owl moved in")}])});
   assert.equal(noArt.big.win.extra,undefined);

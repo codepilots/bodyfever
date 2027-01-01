@@ -147,6 +147,9 @@ export function audioOut(){
   return {context,to:effects};
 }
 
+/** Decode a file ahead of time. */
+export const audioContext=()=>context ?? null;
+
 /** The recorded voice for a line, if it was downloaded. */
 export const voiceFor=text=>cues.get(text)?.buffer ?? null;
 

@@ -76,6 +76,11 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 
 ## Assets
 
+### OpenAI Sound — original game effects
+
+- **What:** Short, AI-generated cartoon and foley effects in `assets/sounds/`, created for Bodyfever on 2027-01-01. Trimmed, level-adjusted and encoded as MP3 for fast browser playback.
+- **Role:** Gemini searches the fixed library in `data/sounds.js` by object, subject or movement, and selects effects for game actions, news reveals and endings. No audio generator is called at runtime for these effects.
+
 ### Quaternius — Universal Base Characters (Standard)
 
 - **What:** the male and female body meshes, skeletons and two hairstyles in `assets/models/`.
@@ -83,7 +88,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **Licence:** CC0 1.0 — <https://creativecommons.org/publicdomain/zero/1.0/>. This is a pre-existing asset, not made during the hackathon.
 - **Changes:** textures, eyes, brows and lashes removed by `scripts/prepare-avatars.py`; posing, clothes, trainers, outlines and every hair style except "short" are our own code.
 
-No third-party images, audio or video are included in this repository.
+The bundled audio consists of Gemini speech and the OpenAI Sound effects above.
 
 For one-off development verification of the pose pipeline (not part of the app, not committed), a photo from Wikimedia Commons was used locally: "TRX exercise Squat 2.jpg" by PTPioneer, CC BY 2.0, <https://commons.wikimedia.org/wiki/File:TRX_exercise_Squat_2.jpg> (via <https://www.flickr.com/photos/182613284@N02/48834308796/>).
 

@@ -1,5 +1,46 @@
-// Cartoon sound effects, made from oscillators and noise. No recordings.
-import {audioOut} from "./narrator.js";
+// Recorded cartoon effects, with the original oscillators as a network/audio fallback.
+import {audioOut,audioContext} from "./narrator.js";
+import {hitSound,storySound,endingSound} from "../data/sounds.js";
+import {plan} from "./spectacle.js";
+
+const loaded=new WeakMap();
+
+/** Decode the effects used by these rounds. A failed download can be retried. */
+export async function preloadEffects(context=audioContext(),games=[]){
+  if(!context) return;
+  let clips=loaded.get(context);
+  if(!clips){ clips=new Map(); loaded.set(context,clips); }
+  const needed=new Set(["newsflash"]);
+  for(const game of games){
+    const [,win,miss]=plan(game);
+    [hitSound(game),storySound(game),endingSound(win,true,game),endingSound(miss,false,game)].forEach(id=>needed.add(id));
+  }
+  await Promise.all([...needed].map(async id=>{
+    if(!clips.has(id)){
+      const task=(async()=>{
+        const response=await fetch(new URL(`../assets/sounds/${id}.mp3`,import.meta.url),{signal:AbortSignal.timeout(5000)});
+        if(!response.ok) throw Error("Sound unavailable");
+        return context.decodeAudioData(await response.arrayBuffer());
+      })();
+      clips.set(id,task);
+      try { clips.set(id,await task); } catch { clips.delete(id); }
+    } else {
+      try { await clips.get(id); } catch { /* The original request handles failure. */ }
+    }
+  }));
+}
+
+function sample({context,to,wait},id,rate=1){
+  const buffer=loaded.get(context)?.get(id);
+  if(!buffer || typeof buffer.then==="function") return false;
+  const source=context.createBufferSource(), level=context.createGain();
+  source.buffer=buffer;
+  source.playbackRate.value=rate;
+  level.gain.value=.46;
+  source.connect(level); level.connect(to);
+  source.start(context.currentTime+wait);
+  return true;
+}
 
 const LOUD=.3; // quieter than the host
 let noiseBuffer;
@@ -58,11 +99,20 @@ function fanfare(a,at){ [523,659,784,1047].forEach((f,i)=>note(a,at+i*.085,f,f,i
 function trombone(a,at){ [233,220,208].forEach((f,i)=>note(a,at+i*.24,f,f*.98,.22,{type:"sawtooth",gain:.5})); note(a,at+.72,196,175,.7,{type:"sawtooth",gain:.5,wobble:7}); }
 
 /** Never let a missing or blocked sound stop the game. */
-const safely=(play,a)=>{ try { a??=audioOut(); if(a) play(a); } catch { /* Silence is fine. */ } };
+const safely=(play,a,wait=0)=>{ try { a??=audioOut(); if(a) play({context:a.context,to:a.to,wait:Math.max(0,wait)}); } catch { /* Silence is fine. */ } };
 
 export const sounds=Object.keys(ENDINGS);
-// `out` sends the sound somewhere else: the highlight reel records its own.
-export const playTitle=out=>safely(a=>{ hiss(a,0,.3,300,3000); thump(a,.3,2); crash(a,.3); },out);
+// `out` sends the sound somewhere else: the highlight reel records its own. `wait` is the time to the beat, in seconds.
+export const playTitle=(out,wait,game)=>safely(a=>{
+  if(sample(a,storySound(game)) || sample(a,"newsflash")) return;
+  hiss(a,0,.3,300,3000); thump(a,.3,2); crash(a,.3);
+},out,wait);
 /** Each rep sounds higher than the one before. */
-export const playHit=(number,out)=>safely(a=>{ const f=330*up**(Math.min(12,number)*2); thump(a,0,2); note(a,0,f,f*2,.13,{gain:.7}); hiss(a,0,.16,5000,1500,{gain:.7}); },out);
-export const playEnding=(name,won,out)=>safely(a=>{ ENDINGS[name]?.(a); won?fanfare(a,.72):trombone(a,1); },out);
+export const playHit=(number,out,wait,game)=>safely(a=>{
+  if(sample(a,hitSound(game),1+Math.min(5,Math.max(0,number-1))*.045)) return;
+  const f=330*up**(Math.min(12,number)*2); thump(a,0,2); note(a,0,f,f*2,.13,{gain:.7}); hiss(a,0,.16,5000,1500,{gain:.7});
+},out,wait);
+export const playEnding=(name,won,out,wait,game)=>safely(a=>{
+  if(sample(a,endingSound(name,won,game))) return;
+  ENDINGS[name]?.(a); won?fanfare(a,.72):trombone(a,1);
+},out,wait);

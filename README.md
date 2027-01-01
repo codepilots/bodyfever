@@ -64,7 +64,7 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that
 Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup) runs the newsroom as an agent loop (`api/newsroom.js`):
 
 1. Topics come from Wikipedia. Word lists (`data/stoplist.json`, `data/profanity.json`) remove unsuitable ones, living people are left out, and Gemini then screens the rest by meaning.
-2. The director calls tools: `get_headlines`, `list_templates`, `search_library`, `draw_art`, `add_game`, `remove_game` and `publish`. It picks a game template whose action suits each story (for `carry`, also where things are picked up and put down), writes the lines, and chooses a prop and a backdrop.
+2. The director calls tools: `get_headlines`, `list_templates`, `search_library`, `search_sounds`, `draw_art`, `add_game`, `remove_game` and `publish`. It picks a game template whose action suits each story (for `carry`, also where things are picked up and put down), writes the lines, and chooses a prop, a backdrop and sounds.
 3. If nothing in the art library fits, `draw_art` asks Gemini to draw it as a short list of flat shapes in the house style (`api/style.js`). The director is shown a picture of the result and can ask for another.
 4. Every tool checks its input, and refusals go back to the director to fix. Model output is only ever data and is never executed.
 
@@ -77,6 +77,10 @@ Saved shows stay in `.cache/` and are reused. When a feed has fewer than five su
 ### Highlight reel
 
 `src/reel.js` films the last moments of each round and the player's reaction, then cuts a 9:16 video in the browser with the headline, the punchline and the score. It shows the avatar unless the player chooses their camera picture in Settings, where it can also be turned off. Nothing is uploaded. On phones the post buttons open the share sheet with the video attached. On computers they save the video, copy a caption and open X, Instagram, YouTube or TikTok, because websites cannot attach a video to a post there.
+
+### Sound effects
+
+The original cartoon sound effects in `assets/sounds/` were generated with OpenAI Sound for Bodyfever. The shared library in `data/sounds.js` describes each clip, tags it by subject and lists recommended effects for each game template and ending. Gemini's director can call `search_sounds` to discover effects for movements, sports, news, everyday objects, technology, transport, animals and weather. It selects a movement sound and may choose a different sound to introduce the headline. The punchline writer chooses effects for the endings. All choices are checked against the shipped library. The browser downloads only the effects needed for the current show and plays them at confirmed progress, titles and endings, including in highlight reels. Older shows and local editions use the template defaults. The original synthesized cues are available if an audio file cannot load.
 
 The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
 

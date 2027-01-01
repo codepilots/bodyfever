@@ -2,7 +2,7 @@
 // at the end of the show. Everything happens in the browser. Nothing is uploaded: the
 // player gets a file, and posts it themselves.
 import {createSpectacle,plan} from "./spectacle.js";
-import {playEnding,playHit,playTitle} from "./effects.js";
+import {playEnding,playHit,playTitle,preloadEffects} from "./effects.js";
 
 const ACTION=2.4, ENDING=2.8, COVER=2, CREDITS=2.8; // seconds
 const SIZE=540, GAP=80; // pixels, milliseconds between frames
@@ -92,6 +92,7 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
   const chunks=[], recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
   recorder.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
   if(scenes[0]) await load(scenes[0]);
+  if(audio) await preloadEffects(audio.context,scenes.map(scene=>scene.game));
 
   const draw=(shot,t,cues)=>{
     const {kind,scene}=shot;
@@ -101,13 +102,13 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
     else if(kind==="credits"){ once("title",()=>playEnding("page",true,audio)); spectacle.credits(credits,t); }
     else if(kind==="action"){
       const now=scene.end-(ACTION-t)*1000, hit=scene.hits.findLast(h=>h.at<=now);
-      if(t>.05) once("title",()=>playTitle(audio));
-      if(hit && now-hit.at<750) once("hit"+hit.number,()=>playHit(hit.number,audio));
+      if(t>.05) once("title",()=>playTitle(audio,0,scene.game));
+      if(hit && now-hit.at<750) once("hit"+hit.number,()=>playHit(hit.number,audio,0,scene.game));
       pose(scene,now);
       spectacle.action(scene.game,t,hit && {number:hit.number,t:(now-hit.at)/1000});
     } else {
       const [,win,miss]=plan(scene.game);
-      once("ending",()=>playEnding(scene.won?win:miss,scene.won,audio));
+      once("ending",()=>playEnding(scene.won?win:miss,scene.won,audio,0,scene.game));
       if(t>.75) once("joke",()=>audio?.say(scene.speech));
       pose(scene,scene.end+t*1000);
       spectacle.ending(scene.game,scene.won,clean(scene.line),"",t);

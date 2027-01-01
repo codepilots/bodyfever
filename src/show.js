@@ -3,7 +3,7 @@ import {NEWS_FEEDS} from "./news-feeds.js";
 import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {framingHint} from "./framing.js";
 import {createGuide,directions,tips} from "./guidance.js";
-import {guideCue,endGuide,unlock,prepare,preload,forget,resumeAudio,speaking,silence,reelAudio,voiceFor} from "./narrator.js";
+import {guideCue,endGuide,unlock,prepare,preload,forget,resumeAudio,speaking,silence,reelAudio,voiceFor,audioContext} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
@@ -12,7 +12,7 @@ import {createCloseup} from "./closeup.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
 import {createSpectacle,plan,ENDING} from "./spectacle.js";
-import {playEnding,playHit,playTitle} from "./effects.js";
+import {playEnding,playHit,playTitle,preloadEffects} from "./effects.js";
 import {headlineOf} from "./headline.js";
 import {caption,createFilm,makeReel,post,videoType} from "./reel.js";
 
@@ -136,6 +136,7 @@ button.onclick=async()=>{
     if(current!==request || signal.aborted) return;
     film=settings().reel!=="off" && videoType()?createFilm():null;
     ({show,queue}=editions[0]);
+    current.effects=preloadEffects(audioContext(),queue.map(item=>item.game));
     text("ticker",(replay?"REPLAY · "+replayLabel(replay):
       (show.live?NEWS_FEEDS[show.feed]:"LOCAL EDITION · "+NEWS_FEEDS[show.feed]+" unavailable")+" • "+show.day));
     current.used=used;
@@ -179,7 +180,7 @@ async function loadAhead(current){
     try {
       await open(edition,current.used);
       if(current!==request || current.signal.aborted) return;
-      await preload(()=>{},edition.speech);
+      await Promise.all([preload(()=>{},edition.speech),preloadEffects(audioContext(),edition.queue.map(item=>item.game))]);
       edition.ready=true;
     } catch { edition.failed=true; }
     if(current!==request || current.signal.aborted) return;
@@ -198,6 +199,7 @@ async function prepareAudio(current){
     text("audio-status",`${completed-missing} / ${total} clips ready`+
       (missing?` · ${missing} unavailable so far`:""));
   },editions[0].speech);
+  await current.effects;
   if(current!==request || current.signal.aborted || result.aborted) return;
   text("audio-title",result.missing?"Some speech is unavailable":"Ready to play!");
   const fallback=Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
@@ -275,7 +277,7 @@ function next(now){
   // Show the stage and props while the introduction plays, with the clock frozen.
   frame={game,s:{elapsed:0,progress:0,phase:0},out:{step:0}};
   big={kind:"title",game,at:now,force:14,delay:.3};
-  playTitle();
+  playTitle(undefined,0,game);
   text("cue","GET READY");
   text("detail",exerciseName(game));
   el("meter").value=0;
@@ -494,7 +496,7 @@ export function broadcast(pose,now,landmarks,picture){
   if(reached>(game.reached ?? 0) && !s.done){
     game.reached=reached;
     big={kind:"hit",game,at:now,number:reached,force:10+reached*3};
-    playHit(reached);
+    playHit(reached,undefined,0,game);
     if(game.key!=="boss") film?.hit(reached,now);
   }
   if(s.done){
@@ -511,7 +513,7 @@ export function broadcast(pose,now,landmarks,picture){
     text("detail",[payoff,why].filter(Boolean).join(" "));
     const [,win,miss]=plan(game);
     big={kind:"ending",game,at:now,won:s.won,line:payoff.replace(/^(Relax|Stand up)\. /,""),tip:why,force:22,delay:.35};
-    playEnding(s.won?win:miss,s.won);
+    playEnding(s.won?win:miss,s.won,undefined,0,game);
     payoffLine={text:payoff,at:now+(s.won?750:1000)};
     text("ticker",game.title+" • "+payoff);
     waiting=now+ENDING*1000;
