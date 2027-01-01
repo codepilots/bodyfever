@@ -41,7 +41,7 @@ test("headlines say no more than we know about a story",()=>{
 test("the reel gives every round its action and its ending",()=>{
   const {shots,length}=storyboard([{speech:null},{speech:{duration:20}}]);
   assert.deepEqual(shots.map(s=>s.kind),["cover","action","ending","action","ending","credits"]);
-  assert.equal(shots[4].length,4);
+  assert.ok(shots[4].length>=4 && shots[4].length<5);
   assert.ok(Math.abs(shots.reduce((n,s)=>n+s.length,0)-length)<1e-9);
   assert.match(videoType(()=>true),/^video\/mp4/);
   assert.equal(videoType(()=>false),null);

@@ -323,7 +323,7 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
     return sets[[...key].reduce((a,ch)=>a+ch.charCodeAt(0),0)%sets.length];
   };
 
-  function paintHit(game,number,total,t){
+  function paintHit(game,number,total,t,groove=0){
     const last=number>=total-1, q=t/HIT, [word]=plan(game), x=W/2, y=40, size=mix(44,62,clamp(number/total));
     c.globalAlpha=1-part(q,.7,1);
     const alpha=c.globalAlpha;
@@ -332,6 +332,12 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
     c.globalAlpha=alpha;
     shout(String(number),{y:y-7,height:46,width:W*.5,t:still?1:t+.06,color:milk,shade:pink,tilt:-.08});
     if(t>.1 || still) shout(word,{y:y+19,height:17,width:Math.min(W*.92,92),t:still?1:t-.1,color:gold,shade:orange,tilt:-.08});
+    if(groove){
+      // Rings beat outwards, and a badge lands over the top.
+      const ring=part(t,0,.5);
+      if(!still) for(const k of [1,1.35]){ c.beginPath(); c.arc(x,y,ring*70*k,0,7); c.strokeStyle=blue; c.lineWidth=3*(1-ring)+.1; c.stroke(); }
+      shout(groove>1?`On the beat x${groove}!`:"On the beat!",{y:y-34,height:11,width:Math.min(W*.88,80),t:still?1:t-.04,color:blue,shade:pink,tilt:.04});
+    }
     c.globalAlpha=1;
   }
 
@@ -361,7 +367,7 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
       at(W/2,58,0,()=>player(-32,66,0),push);
       ribbon(game.news,1);
       shout(game.title,{y:game.news?23:12,height:10,color:gold,t:1});
-      if(hit && hit.t<HIT) at(W/2,84,0,()=>{ c.translate(-W/2,-40); paintHit(game,hit.number,game.target,hit.t); },.62);
+      if(hit && hit.t<HIT) at(W/2,84,0,()=>{ c.translate(-W/2,-40); paintHit(game,hit.number,game.target,hit.t,hit.groove); },.62);
     },
     /** Reel: the front page. */
     cover({date,headline,prop:lead},t){
@@ -376,22 +382,24 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
       shout(headline,{t:t-.3,y:81,height:28,color:gold});
     },
     /** Reel: the score and the credits. */
-    credits({wins,rounds,live,boss},t){
+    credits({wins,rounds,live,boss,music,groove},t){
       if(!begin()) return;
       rays(W/2,40,"#7b35ff","#a25bff",t*.4);
       confetti(t+.6);
       at(W/2,36,t*.15,()=>star(0,0,Math.min(25,W*.46),lime,16,.8,2),back(clamp(t/.2)));
       shout(`${wins}/${rounds}`,{t:t+.02,y:34,height:20,width:W*.6,tilt:-.08});
       shout(boss?"Boss beaten!":wins===1?"round won":"rounds won",{t:t-.2,y:47,height:7,width:W*.7,color:gold,shade:orange,tilt:-.08});
+      if(groove) shout(`${groove} on the beat`,{t:t-.35,y:57,height:6,width:W*.7,color:lime,shade:blue,tilt:-.08});
       shout("Bodyfever",{t:t-.45,y:73,height:15,color:gold});
       c.fillStyle=milk; c.textAlign="center"; c.textBaseline="middle";
       c.font="900 2.8px system-ui, sans-serif"; c.fillText("Today’s news, played with your body",W/2,83);
-      c.font="700 2px system-ui, sans-serif"; if(live) c.fillText("News: Wikipedia contributors, CC BY-SA 4.0",W/2,94);
+      c.font="700 2px system-ui, sans-serif"; if(music) c.fillText("Music: AI-generated with Google Lyria",W/2,91);
+      if(live) c.fillText("News: Wikipedia contributors, CC BY-SA 4.0",W/2,94);
     },
     /** A rep counted `t` seconds ago. */
-    hit(game,number,total,t){
+    hit(game,number,total,t,groove){
       if(t>=HIT || !begin()) return false;
-      paintHit(game,number,total,t);
+      paintHit(game,number,total,t,groove);
       return true;
     },
     /** The ending. `line` is the joke; `tip` follows once it has landed. */

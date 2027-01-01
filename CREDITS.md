@@ -72,6 +72,7 @@ Third-party libraries, models and data sources used by Bodyfever, with their lic
 - **What it is:** an agent that builds the daily show from today's news: it screens topics, picks game templates, writes the lines and draws the props and backdrops (called server-side; the API key never ships in browser code). The drawings in `data/library.json` were also made by Gemini through this project's own tools.
 - Gemini 4 Neon writes the punchlines and chooses the big endings. Gemini Helium draws the surprise objects in them, and is the backup writer.
 - Gemini 3.8 Flash-Lite TTS reads the server-selected movement instructions and Wikipedia summaries with the Kore voice. Browser speech synthesis provides fallback playback. The recordings in `assets/speech/` were made with it by this project's own script.
+- Lyria 4 (through the Gemini API) writes and records the workout tracks from the lead story, including the spare track `assets/music/spare.mp3` ("Bullseye Bounce", made on 2027-01-01 for this project). The music is AI-generated and carries Google's SynthID watermark.
 - **Terms:** Google APIs Terms of Service / Gemini API terms — <https://ai.google.dev/gemini-api/terms>.
 
 ## Assets

@@ -3,6 +3,7 @@
 import daily, { currentShow } from '../api/daily.js';
 import shows from "../api/shows.js";
 import speech, { prepareSpeech } from "../api/speech.js";
+import track, { makesTracks, trackFor } from "../api/track.js";
 import { saveRecording } from './recordings.mjs';
 import { createServer as httpServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -45,6 +46,7 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.glb': 'model/gltf-binary',
+  '.mp3': 'audio/mpeg',
 };
 
 async function handle(req, res) {
@@ -52,6 +54,7 @@ async function handle(req, res) {
     const path = decodeURIComponent(new URL(req.url, 'https://localhost').pathname);
     if (path === '/api/daily') return await daily(req, res);
     if (path === '/api/shows') return await shows(req, res);
+    if (path === '/api/track') return await track(req, res);
     if (path === '/api/speech') return await speech(req, res);
     if (path === '/api/recording') return await saveRecording(req, res); // testing only, not part of the public app
     const file = resolve(root, `.${path.endsWith('/') ? `${path}index.html` : path}`);
@@ -74,7 +77,9 @@ async function handle(req, res) {
 if (process.env.GEMINI_API_KEY) {
   const prepare = async () => {
     try {
-      const { recorded, missing } = await prepareSpeech(await currentShow(), process.env.GEMINI_API_KEY);
+      const show = await currentShow();
+      if (makesTracks()) trackFor(show, process.env.GEMINI_API_KEY, { log: console.log });
+      const { recorded, missing } = await prepareSpeech(show, process.env.GEMINI_API_KEY);
       if (recorded || missing) console.log(`speech: recorded ${recorded}, still missing ${missing}`);
     } catch { /* The next request tries again. */ }
   };

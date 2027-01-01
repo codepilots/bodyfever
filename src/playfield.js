@@ -14,7 +14,7 @@ const palette={launch:3,press:2,inflate:1,dodge:0,smash:2,reel:1,freeze:3,balanc
 export function playfield(canvas,props){
   let c;
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let last=0, pulse=-10, fill=0, previousGame, staging;
+  let last=0, pulse=-10, fill=0, pop=0, previousGame, staging;
   function paint(color,line){
     c.fillStyle=color;
     c.fill();
@@ -80,7 +80,8 @@ export function playfield(canvas,props){
     if(!item) return;
     local(x,y,angle,()=>{
       c.globalAlpha*=alpha;
-      c.scale(size/100,size/100); c.translate(-50,-50);
+      // Every prop squashes and springs up on the beat.
+      c.scale(size/100*(1+pop*.05),size/100*(1-pop*.07)); c.translate(-50,-50);
       paintArt(c,item.art,"prop");
     });
   }
@@ -119,6 +120,7 @@ export function playfield(canvas,props){
     fill=reduce?s.progress:fill+(s.progress-fill)*.23;
     const p=fill, age=elapsed-pulse, t=reduce?0:elapsed;
     const kick=reduce?0:Math.max(0,1-age*2);
+    pop=reduce?0:s.pop ?? 0;
     layer(canvas);
     if(game.backdrop) set(game.backdrop.art,width,t);
     else local(middle-300,38,0,()=>city(game.key,t));
@@ -297,7 +299,7 @@ export function playfield(canvas,props){
       }
       case "beat": {
         for(const foot of feet) box(foot.x-28,floor,56,15,s.green?mint:gold);
-        const x=middle+side, hop=s.green?Math.abs(Math.sin(t*6))*16:0;
+        const x=middle+side, hop=s.green?(1-pop)*16:0;
         box(x-46,236,92,98,ink,10); dot(x,296,27,s.green?pink:"#4b4673",4); dot(x,296,10+hop*.4,milk); dot(x,253,8,gold,3);
         prop(star,x,236-big*.42-hop,big*.9,s.green?Math.sin(t*6)*.16:0);
         box(middle-side-46,150,92,80,s.green?mint:pink,15);

@@ -3,7 +3,7 @@ import {NEWS_FEEDS} from "./news-feeds.js";
 import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
 import {framingHint} from "./framing.js";
 import {createGuide,directions,tips} from "./guidance.js";
-import {guideCue,endGuide,unlock,prepare,preload,forget,resumeAudio,speaking,silence,reelAudio,voiceFor,audioContext} from "./narrator.js";
+import {guideCue,endGuide,unlock,prepare,preload,forget,resumeAudio,speaking,silence,reelAudio,voiceFor,soundStage,audioContext,isMuted} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
@@ -12,8 +12,11 @@ import {createCloseup} from "./closeup.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
 import {createSpectacle,plan,ENDING} from "./spectacle.js";
-import {playEnding,playHit,playTitle,preloadEffects} from "./effects.js";
+import {playCountdown,playEnding,playGroove,playHit,playTitle,preloadEffects} from "./effects.js";
+import {propPan} from "./sound-design.js";
 import {headlineOf} from "./headline.js";
+import {createGroove} from "./groove.js";
+import {SPARE,createClock,createMusic,readTrack} from "./track.js";
 import {caption,createFilm,makeReel,post,videoType} from "./reel.js";
 
 const el=id=>document.getElementById(id);
@@ -26,20 +29,26 @@ function text(id,value){
 }
 const draw=playfield(el("field"),el("props"));
 const spectacle=createSpectacle(el("spectacle"),el("avatar"));
+const clock=createClock(), music=createMusic(clock), groove=createGroove(clock);
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let song=null; // the show's track, once it is ready
 let frame, big=null, payoffLine=null, film=null, camera=null;
 export function renderShow(anchors,now){
   if(!frame) return;
   const {game,s,out,end}=frame;
+  if(game.key==="wave") game.soundPosition=anchors?.pelvis?.x??.5;
   // Film what the player chose to share, and only that. The avatar has just been drawn.
   if(film && settings().reel==="camera") film.grab(camera && {source:camera,mirror:!stage.classList.contains("rear"),photo:true},now);
   else if(film && stage.classList.contains("avatar-on")) film.grab({source:el("avatar")},now);
-  draw(game,s,out,anchors,s.done ? (now-end)/1000 : 0);
+  const pop=clock.pulse(now);
+  if(!calm) el("cue").style.scale=String(1+pop*.05);
+  draw(game,{...s,pop},out,anchors,s.done ? (now-end)/1000 : 0);
   // The big moments go over everything. `big` is the newest: a title, a rep or the ending.
   if(!big || big.game!==game) return;
   const t=Math.max(0,(now-big.at)/1000);
   for(const id of ["avatar","props","field"]) el(id).style.transform=spectacle.shake(t-(big.delay ?? 0),big.force);
   const going=big.kind==="title"?spectacle.title(game,t)
-    :big.kind==="hit"?spectacle.hit(game,big.number,game.target,t)
+    :big.kind==="hit"?spectacle.hit(game,big.number,game.target,t,big.groove)
     :(spectacle.ending(game,big.won,big.line,big.tip,t),true);
   if(!going){ big=null; spectacle.clear(); }
 }
@@ -55,7 +64,7 @@ let show,queue,game,detector,advance,waiting,request,playing=false;
 function controls(active){
   playing=active;
   if(active) unlock();
-  else silence();
+  else { silence(); music.stop(); }
   frame=big=payoffLine=null;
   spectacle.clear();
   for(const id of ["avatar","props","field"]) el(id).style.transform="";
@@ -105,6 +114,7 @@ button.onclick=async()=>{
   queue=null;
   game=null;
   results.length=0;
+  groove.reset();
   waiting=Infinity;
   el("audio-start").hidden=true;
   el("audio-retry").hidden=true;
@@ -140,6 +150,10 @@ button.onclick=async()=>{
     text("ticker",(replay?"REPLAY · "+replayLabel(replay):
       (show.live?NEWS_FEEDS[show.feed]:"LOCAL EDITION · "+NEWS_FEEDS[show.feed]+" unavailable")+" • "+show.day));
     current.used=used;
+    // A new track takes about as long to write as the speech. Start without it if it is slower still.
+    song=null;
+    const late=new Promise(resolve=>setTimeout(resolve,90000,null));
+    current.song=Promise.race([loadSong(editions[0],signal),late]).then(track=>{ if(current===request) song=track; });
     await prepareAudio(current);
   } catch {
     if(signal.aborted) return;
@@ -174,6 +188,21 @@ async function open(edition,used){
   Object.assign(edition,{show,queue,speech});
 }
 
+/** The day's own track, or the spare one. Games keep time without either. */
+async function loadSong({feed,day},signal){
+  if(!settings().music || !audioContext()) return null;
+  const get=async(url,about)=>{
+    const response=await fetch(url,{signal});
+    if(!response.ok) throw Error("No track");
+    const {headers}=response;
+    return readTrack(audioContext(),await response.arrayBuffer(),about ?? {bpm:Number(headers.get("x-track-bpm")),title:decodeURIComponent(headers.get("x-track-title"))});
+  };
+  try { return await get("/api/track?"+new URLSearchParams({feed,...(day && {day})})); }
+  catch {
+    try { return await get(SPARE.url,SPARE); } catch { return null; }
+  }
+}
+
 /** Get the later editions ready, one after another, while the first is played. */
 async function loadAhead(current){
   for(const edition of editions.slice(1)){
@@ -199,8 +228,11 @@ async function prepareAudio(current){
     text("audio-status",`${completed-missing} / ${total} clips ready`+
       (missing?` · ${missing} unavailable so far`:""));
   },editions[0].speech);
-  await current.effects;
   if(current!==request || current.signal.aborted || result.aborted) return;
+  text("audio-status","Mixing the workout track…");
+  await Promise.all([current.song,current.effects]);
+  if(current!==request || current.signal.aborted) return;
+  text("audio-status",song?"Today’s track: "+song.title:"");
   text("audio-title",result.missing?"Some speech is unavailable":"Ready to play!");
   const fallback=Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   const unavailable=show.live?"":"Live "+NEWS_FEEDS[show.feed]+" is unavailable. This is a local edition. ";
@@ -276,8 +308,11 @@ function next(now){
   const real=game.key!=="boss" && (show.live || game.from);
   // Show the stage and props while the introduction plays, with the clock frozen.
   frame={game,s:{elapsed:0,progress:0,phase:0},out:{step:0}};
-  big={kind:"title",game,at:now,force:14,delay:.3};
-  playTitle(undefined,0,game);
+  // The title lands .3 s in, so start it that long before a beat.
+  const titleCue=music.cue(now,1,.3), start=titleCue.at-300;
+  big={kind:"title",game,at:start,force:14,delay:.3};
+  playTitle(undefined,titleCue,game);
+  music.accent(titleCue,.65,.22);
   text("cue","GET READY");
   text("detail",exerciseName(game));
   el("meter").value=0;
@@ -289,8 +324,9 @@ function next(now){
   if(game.key!=="boss") film?.start(game);
   guideCue(game.script.text);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
-  advance=createRound(game);
+  advance=createRound(game,clock);
   game.tried=new Map();
+  groove.round();
   game.guide=createGuide(game);
   el("scene").hidden=false;
   const unit=game.move==="march-on-the-spot"?"steps":MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
@@ -346,10 +382,11 @@ function paper(early=false){
     best.title+" steals the show":"Underdog demands a recount");
   frontPage(best);
   text("byline","“"+(wins[0]?best.script.win:best.script.miss).replace(/^(Relax|Stand up)\. /,"")+"” say witnesses. "+
-    (!bosses.length?"The boss never got a turn.":boss?"Every boss gear stopped.":"The boss prints another edition."));
+    (!bosses.length?"The boss never got a turn.":boss?"Every boss gear stopped.":"The boss prints another edition.")+
+    (groove.total?" "+groove.total+(groove.total===1?" move":" moves")+" landed on the beat!":""));
   el("scores").replaceChildren(...stories.flatMap(({game,won,why,show},i)=>{
     const item=document.createElement("li"), heading=document.createElement("li");
-    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss)+(why?" "+why:"");
+    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss)+(why?" "+why:"")+(game.onBeat?` ♪ ${game.onBeat} on the beat`:"");
     if(!several || show===stories[i-1]?.show) return [item];
     heading.className="edition-name";
     heading.textContent=shortName(show.feed);
@@ -374,7 +411,7 @@ function paper(early=false){
   el("edition").scrollIntoView({block:"start"});
   if(footage) footage.scenes.splice(0,Infinity,...highlights(footage.scenes));
   filmReel(footage,{headline:el("headline").textContent,wins:wins.length,rounds,
-    stories:stories.map(r=>r.game.news?.text).filter(Boolean),live:stories.some(r=>r.game.news),past:Boolean(first.replay),boss,prop:best.prop,day:first.day});
+    stories:stories.map(r=>r.game.news?.text).filter(Boolean),live:stories.some(r=>r.game.news),past:Boolean(first.replay),boss,prop:best.prop,day:first.day,music:Boolean(song),groove:groove.total});
   chooseReplay(null);
 }
 
@@ -402,7 +439,7 @@ async function filmReel(footage,facts){
   try {
     if(signal.aborted) return;
     const date=new Date(facts.day+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
-    const video=await makeReel(el("reel-film"),{scenes:footage.scenes,cover:{...facts,date},credits:facts,audio,signal,
+    const video=await makeReel(el("reel-film"),{scenes:footage.scenes,cover:{...facts,date},credits:facts,audio,track:song,signal,
       onProgress:(part,left)=>{ el("reel-progress").value=part; text("reel-status",`Cutting your reel… ${left} s`); }});
     if(signal.aborted) return;
     const name=`bodyfever-${facts.day}.${video.type.includes("mp4")?"mp4":"webm"}`, file=new File([video],name,{type:video.type});
@@ -422,6 +459,8 @@ async function filmReel(footage,facts){
     text("reel-status","Your browser couldn’t make the reel this time.");
   } finally { audio?.close(); }
 }
+el("settings-music").checked=settings().music;
+el("settings-music").onchange=()=>saveSettings({music:el("settings-music").checked});
 el("reel-select").value=settings().reel;
 el("reel-select").onchange=()=>saveSettings({reel:el("reel-select").value});
 
@@ -462,6 +501,9 @@ export function broadcast(pose,now,landmarks,picture){
   // The host waits for the picture to land before telling the joke.
   if(playing && payoffLine && now>=payoffLine.at){ guideCue(payoffLine.text); payoffLine=null; }
   camera=picture?.source ?? null;
+  // The music steps back whenever the host talks.
+  if(playing && queue && song && waiting<Infinity && !music.playing && soundStage()) music.start(soundStage(),song);
+  if(playing) music.volume(isMuted()?0:speaking()?.32:breather?.6:1);
   if(!playing || !queue || now<waiting) return;
   if(breather) return rested(now);
   if(!game){
@@ -472,6 +514,8 @@ export function broadcast(pose,now,landmarks,picture){
   }
   if(game.introUntil){
     if(now<game.introUntil || speaking()) return;
+    game.startAt??=clock.next(now,2);
+    if(now<game.startAt) return;
     game.introUntil=0;
     endGuide();
   }
@@ -493,11 +537,31 @@ export function broadcast(pose,now,landmarks,picture){
   if(help.cue) text("cue",help.cue.toUpperCase());
   // Every full rep, second or bar is a hit. A bar that drains and refills is not a new one.
   const reached=Math.floor(s.progress*game.target+.00001);
-  if(reached>(game.reached ?? 0) && !s.done){
+  // Reps in time with the music earn a bonus. Holds have no moment to judge, and a dodge is timed already.
+  const scored=reached>(game.reached ?? 0), timed=scored && out.counted && game.key!=="dodge" && !MOVES[game.move].hold && music.playing && !isMuted();
+  const inTime=timed?groove.judge(now):0;
+  if(inTime) game.onBeat=(game.onBeat ?? 0)+1;
+  if(scored && !s.done){
     game.reached=reached;
-    big={kind:"hit",game,at:now,number:reached,force:10+reached*3};
-    playHit(reached,undefined,0,game);
-    if(game.key!=="boss") film?.hit(reached,now);
+    // Nudged to the nearest sixteenth note: too little to feel late, enough to sound played.
+    const hitCue=music.cue(now,.25), at=hitCue.at;
+    big={kind:"hit",game,at,number:reached,groove:inTime,force:10+reached*3+(inTime?8:0)};
+    const pan=propPan(game,s.progress,reached,game.soundPosition);
+    playHit(reached,undefined,{...hitCue,pan},game);
+    if(inTime) playGroove(inTime,undefined,hitCue);
+    music.accent(hitCue,inTime ? .65 : .8,.15);
+    if(game.key!=="boss") film?.hit(reached,now,inTime,pan);
+  }
+  // The last three beats receive short rising ticks. Pause with the player and avoid
+  // adding a tick over a confirmed hit or terminal outcome.
+  const remaining=Math.ceil(s.left*clock.bpm/60);
+  if(s.ready && !s.done && remaining>=1 && remaining<=3 && remaining!==(game.countdown??0)){
+    game.countdown=remaining;
+    const tick=music.cue(now,1);
+    if(!scored && tick.at<=now+s.left*1000){
+      playCountdown(remaining,undefined,tick);
+      if(game.key!=="boss") film?.countdown(remaining,tick.at);
+    }
   }
   if(s.done){
     endGuide();
@@ -512,11 +576,13 @@ export function broadcast(pose,now,landmarks,picture){
     text("cue",s.won?"NAILED IT!":"OOPS!");
     text("detail",[payoff,why].filter(Boolean).join(" "));
     const [,win,miss]=plan(game);
-    big={kind:"ending",game,at:now,won:s.won,line:payoff.replace(/^(Relax|Stand up)\. /,""),tip:why,force:22,delay:.35};
-    playEnding(s.won?win:miss,s.won,undefined,0,game);
-    payoffLine={text:payoff,at:now+(s.won?750:1000)};
+    const endCue=music.cue(now,.5), at=endCue.at;
+    big={kind:"ending",game,at,won:s.won,line:payoff.replace(/^(Relax|Stand up)\. /,""),tip:why,force:22,delay:.35};
+    playEnding(s.won?win:miss,s.won,undefined,endCue,game);
+    music.accent(endCue,.5,.45);
+    payoffLine={text:payoff,at:at+1150};
     text("ticker",game.title+" • "+payoff);
-    waiting=now+ENDING*1000;
+    waiting=at+ENDING*1000;
     game=null;
   }
   return out;

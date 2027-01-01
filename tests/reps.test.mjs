@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {currentShow,narrate,programme} from "../api/daily.js";
 import {lineup} from "../src/broadcast-script.js";
-import {createRound,cycleTime} from "../src/round.js";
+import {createRound,cycleBeats} from "../src/round.js";
 import rules from "../data/mechanics.json" with {type:"json"};
 
 test("chosen reps change every target and announcement, within 15 seconds",async()=>{
@@ -24,7 +24,7 @@ test("chosen reps change every target and announcement, within 15 seconds",async
 test("five reps can be won at a steady pace in every kind of game",()=>{
   for(const key of [...Object.keys(rules),"boss"]) for(const speed of [1,2,3]){
     const update=createRound({key,speed,target:5,seconds:15});
-    const cycle=cycleTime({key,speed,target:5,seconds:15});
+    const cycle=cycleBeats({key,speed,target:5,seconds:15})*60/132;
     let s, reps=0;
     for(let now=0;!s?.done;now+=50){
       // One rep per cycle: down for the flash, up again on green.

@@ -2,9 +2,12 @@
 // at the end of the show. Everything happens in the browser. Nothing is uploaded: the
 // player gets a file, and posts it themselves.
 import {createSpectacle,plan} from "./spectacle.js";
-import {playEnding,playHit,playTitle,preloadEffects} from "./effects.js";
+import {playCountdown,playEnding,playGroove,playHit,playTitle,preloadEffects} from "./effects.js";
+import {SPARE,deck} from "./track.js";
+import {audioBeat,accentMusic,propPan} from "./sound-design.js";
 
-const ACTION=2.4, ENDING=2.8, COVER=2, CREDITS=2.8; // seconds
+const ACTION=2.4, ENDING=2.8, COVER=1.8, CREDITS=2.8; // at least this many seconds
+const KEEP=3500; // milliseconds of each round to remember
 const SIZE=540, GAP=80; // pixels, milliseconds between frames
 const clean=line=>line.replace(/^(Relax|Stand up)\. /,"");
 
@@ -17,8 +20,9 @@ export function createFilm(){
   const c=pad.getContext("2d");
   return {
     scenes,
-    start(game){ scene={game,frames:[],hits:[],end:null}; },
-    hit(number,now){ scene?.hits.push({number,at:now}); },
+    start(game){ scene={game,frames:[],hits:[],ticks:[],end:null}; },
+    hit(number,now,groove=0,pan=0){ scene?.hits.push({number,at:now,groove,pan}); },
+    countdown(remaining,now){ scene?.ticks.push({remaining,at:now}); },
     finish(result,now){ if(scene){ Object.assign(scene,result,{end:now}); scenes.push(scene); } },
     /** `shot` is {source,mirror,photo}: the avatar's canvas, or the camera picture. */
     grab(shot,now){
@@ -39,7 +43,7 @@ export function createFilm(){
       if(photo){ c.beginPath(); c.roundRect(9,9,SIZE-18,SIZE-18,44); c.lineWidth=18; c.strokeStyle="#fff8db"; c.stroke(); }
       const frame={at:now,blob:null}, {frames,end}=scene;
       frames.push(frame);
-      while(!end && frames[0].at<now-ACTION*1000-200) frames.shift();
+      while(!end && frames[0].at<now-KEEP) frames.shift();
       busy++;
       pad.toBlob(blob=>{ frame.blob=blob; busy--; },"image/webp",.85);
     }
@@ -47,14 +51,15 @@ export function createFilm(){
 }
 
 /** The order of shots, with the second each one starts. */
-export function storyboard(scenes){
+export function storyboard(scenes,bpm=SPARE.bpm){
   let at=0;
-  const shots=[], add=(kind,length,scene)=>{ shots.push({kind,length,scene,at}); at+=length; };
+  const two=120/bpm; // every cut lands on the music, two beats at a time
+  const shots=[], add=(kind,least,scene)=>{ const length=Math.ceil(least/two-.05)*two; shots.push({kind,length,scene,at}); at+=length; };
   add("cover",COVER);
   for(const scene of scenes){
     add("action",ACTION,scene);
     // Leave room for the host to finish the joke.
-    add("ending",Math.min(4,Math.max(ENDING,.95+(scene.speech?.duration ?? 0))),scene);
+    add("ending",Math.min(4,Math.max(ENDING,1.2+(scene.speech?.duration ?? 0))),scene);
   }
   add("credits",CREDITS);
   return {shots,length:at};
@@ -66,7 +71,7 @@ export function videoType(supported=type=>globalThis.MediaRecorder?.isTypeSuppor
 }
 
 /** Plays the reel on `canvas` while recording it. Resolves to a video Blob. */
-export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=>{},signal}){
+export async function makeReel(canvas,{scenes,cover,credits,audio,track,onProgress=()=>{},signal}){
   const type=videoType();
   if(!type || !canvas.captureStream) throw Error("This browser cannot record video");
   canvas.width=720; canvas.height=1280;
@@ -75,7 +80,7 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
   const pen=puppet.getContext("2d");
   let current=null;
   const spectacle=createSpectacle(canvas,puppet,{fixed:true,shown:()=>Boolean(current?.pictures?.length),photo:()=>current?.photo});
-  const {shots,length}=storyboard(scenes);
+  const {shots,length}=storyboard(scenes,track?.bpm);
 
   const load=scene=>scene.loading ??= Promise.all(scene.frames.filter(f=>f.blob).map(async f=>({at:f.at,image:await createImageBitmap(f.blob)})))
     .then(pictures=>{ scene.pictures=pictures; },()=>{ scene.pictures=[]; });
@@ -94,22 +99,53 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
   if(scenes[0]) await load(scenes[0]);
   if(audio) await preloadEffects(audio.context,scenes.map(scene=>scene.game));
 
+  // The music starts with the picture, and steps back for the jokes.
+  let tune=null;
+  const hush=()=>{ tune?.source.stop(); tune=null; };
+  const strike=from=>{
+    if(!audio || !track) return;
+    hush();
+    tune=deck(audio.context,audio.to,track);
+    const {start,end}=track.loop;
+    const at=audio.context.currentTime;
+    tune.source.start(at,start+from%(end-start));
+    tune.origin=at-from;
+    tune.level.gain.setTargetAtTime(track.level,audio.context.currentTime,.01);
+  };
+  const cue=(division=.25)=>tune?{...audioBeat(audio.context.currentTime,tune.origin,track.bpm,division),key:track.key}:{wait:0};
+  const accent=(when,level,duration)=>{
+    if(tune && when) accentMusic(tune.accent.gain,audio.context.currentTime,when.audioTime,level,duration);
+  };
+  const duck=seconds=>{
+    if(!tune || !seconds) return;
+    const now=audio.context.currentTime, {gain}=tune.level;
+    gain.setTargetAtTime(track.level*.32,now,.04);
+    gain.setTargetAtTime(track.level,now+seconds,.12);
+  };
+
   const draw=(shot,t,cues)=>{
     const {kind,scene}=shot;
     current=scene ?? null;
     const once=(name,play)=>{ if(!cues.has(name)){ cues.add(name); play(); } };
-    if(kind==="cover"){ once("title",()=>playTitle(audio)); spectacle.cover(cover,t); }
-    else if(kind==="credits"){ once("title",()=>playEnding("page",true,audio)); spectacle.credits(credits,t); }
+    if(kind==="cover"){ once("title",()=>playTitle(audio,cue())); spectacle.cover(cover,t); }
+    else if(kind==="credits"){ once("title",()=>playEnding("page",true,audio,cue())); spectacle.credits(credits,t); }
     else if(kind==="action"){
-      const now=scene.end-(ACTION-t)*1000, hit=scene.hits.findLast(h=>h.at<=now);
-      if(t>.05) once("title",()=>playTitle(audio,0,scene.game));
-      if(hit && now-hit.at<750) once("hit"+hit.number,()=>playHit(hit.number,audio,0,scene.game));
+      const now=scene.end-(shot.length-t)*1000, hit=scene.hits.findLast(h=>h.at<=now);
+      if(t>.05) once("title",()=>{ const when=cue(); playTitle(audio,when,scene.game); accent(when,.65,.22); });
+      if(hit && now-hit.at<750) once("hit"+hit.number,()=>{
+        const when=cue();
+        playHit(hit.number,audio,{...when,pan:hit.pan??propPan(scene.game,hit.number/scene.game.target,hit.number)},scene.game);
+        if(hit.groove) playGroove(hit.groove,audio,when);
+        accent(when,hit.groove ? .65 : .8,.15);
+      });
+      const tick=scene.ticks?.findLast(item=>item.at<=now);
+      if(tick && now-tick.at<250) once("countdown"+tick.remaining,()=>playCountdown(tick.remaining,audio,cue()));
       pose(scene,now);
-      spectacle.action(scene.game,t,hit && {number:hit.number,t:(now-hit.at)/1000});
+      spectacle.action(scene.game,t,hit && {number:hit.number,groove:hit.groove,t:(now-hit.at)/1000});
     } else {
       const [,win,miss]=plan(scene.game);
-      once("ending",()=>playEnding(scene.won?win:miss,scene.won,audio,0,scene.game));
-      if(t>.75) once("joke",()=>audio?.say(scene.speech));
+      once("ending",()=>{ const when=cue(); playEnding(scene.won?win:miss,scene.won,audio,when,scene.game); accent(when,.5,.45); });
+      if(t>1.15) once("joke",()=>{ audio?.say(scene.speech); duck(scene.speech?.duration ?? 0); });
       pose(scene,scene.end+t*1000);
       spectacle.ending(scene.game,scene.won,clean(scene.line),"",t);
     }
@@ -125,8 +161,8 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
       };
       // Browsers stop drawing hidden pages, so stop the clock too.
       const look=()=>{
-        if(document.hidden){ hidden=performance.now(); if(recorder.state==="recording") recorder.pause(); }
-        else if(hidden){ began+=performance.now()-hidden; hidden=0; if(recorder.state==="paused") recorder.resume(); }
+        if(document.hidden){ hidden=performance.now(); hush(); if(recorder.state==="recording") recorder.pause(); }
+        else if(hidden){ began+=performance.now()-hidden; hidden=0; strike((performance.now()-began)/1000); if(recorder.state==="paused") recorder.resume(); }
       };
       const tick=()=>{
         try {
@@ -141,6 +177,7 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
           }
           if(index>=shots.length) return end(resolve);
           draw(shots[index],t-shots[index].at,cues);
+          if(tune && !tune.closing && length-t<.7){ tune.closing=true; tune.level.gain.setTargetAtTime(0,audio.context.currentTime,.2); }
           onProgress(t/length,Math.ceil(length-t));
           frame=requestAnimationFrame(tick);
         } catch(error) { end(reject,error); }
@@ -148,11 +185,14 @@ export async function makeReel(canvas,{scenes,cover,credits,audio,onProgress=()=
       recorder.onerror=()=>end(reject,Error("The recording stopped"));
       document.addEventListener("visibilitychange",look);
       recorder.start(1000);
+      began=performance.now();
+      strike(0);
       tick();
       if(document.hidden) look();
     });
     await new Promise(resolve=>{ recorder.onstop=resolve; recorder.stop(); });
   } finally {
+    hush();
     if(recorder.state!=="inactive") recorder.stop();
     stream.getTracks().forEach(track=>track.stop());
     scenes.forEach(drop);

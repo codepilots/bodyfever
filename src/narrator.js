@@ -147,6 +147,9 @@ export function audioOut(){
   return {context,to:effects};
 }
 
+/** The running audio context, for the music, or null. Music keeps its place while the sound is off. */
+export const soundStage=()=>context?.state==="running"?context:null;
+export const isMuted=()=>muted;
 /** Decode a file ahead of time. */
 export const audioContext=()=>context ?? null;
 
@@ -159,14 +162,18 @@ export async function reelAudio(){
     await Promise.race([context.resume(),new Promise(resolve=>setTimeout(resolve,1000))]);
     if(context.state!=="running") return null;
     const to=context.createGain(), tape=context.createMediaStreamDestination(), heard=context.createGain();
-    to.connect(tape); to.connect(heard); heard.connect(context.destination);
+    // Music, voice and effects together can be too loud, so the last stop is a limiter.
+    const limit=context.createDynamicsCompressor(), room=context.createGain();
+    room.gain.value=.66; // the limiter adds its own boost
+    limit.threshold.value=-5; limit.knee.value=2; limit.ratio.value=20; limit.attack.value=.002; limit.release.value=.1;
+    to.connect(limit); limit.connect(room); room.connect(tape); room.connect(heard); heard.connect(context.destination);
     heard.gain.value=muted?0:1;
     const say=buffer=>{
       if(!buffer) return;
       const voice=context.createBufferSource();
       voice.buffer=buffer; voice.connect(to); voice.start();
     };
-    return {context,to,stream:tape.stream,say,close(){ to.disconnect(); heard.disconnect(); }};
+    return {context,to,stream:tape.stream,say,close(){ to.disconnect(); limit.disconnect(); room.disconnect(); heard.disconnect(); }};
   } catch { return null; }
 }
 
