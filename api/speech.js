@@ -1,4 +1,5 @@
 import {ask} from "./gemini.js";
+import {count} from "./usage.js";
 import {createHash,randomUUID} from "node:crypto";
 import {mkdir,readFile,writeFile,rename} from "node:fs/promises";
 
@@ -25,8 +26,12 @@ async function turn(){
     await new Promise(r=>setTimeout(r,61100-(now-sent[0])));
   }
 }
+// Past the daily limit there is no point in asking again for a while.
+let resting=0;
 async function request(text,key,direction=style,again=true){
+  if(Date.now()<resting) throw Error("Speech limit reached");
   await turn();
+  if(Date.now()<resting) throw Error("Speech limit reached");
   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
     method:"POST",signal:AbortSignal.timeout(40000),
     headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
@@ -39,8 +44,10 @@ async function request(text,key,direction=style,again=true){
     await new Promise(r=>setTimeout(r,wait*1000+Math.random()*3000));
     return request(text,key,direction,false);
   }
+  if(response.status===429) resting=Date.now()+(wait>60?Math.min(wait,3600):again?3600:60)*1000;
   if(!response.ok) throw Error("Speech unavailable ("+response.status+")");
-  const {steps}=await response.json();
+  const {steps,usage}=await response.json();
+  count(model,usage,"voice");
   const part=steps.filter(s=>s.type==="model_output").flatMap(s=>s.content).find(p=>p.type==="audio");
   const wav=Buffer.from(part.data,"base64");
   if(wav.length<44 || wav.length>12000000 || wav.toString("ascii",0,4)!=="RIFF" ||
@@ -79,7 +86,7 @@ function heard(clips,lines,key){
 export async function listen(audio,key){
   const mimeType=audio.toString("latin1",0,4)==="RIFF"?"audio/wav":"audio/mp3";
   const reply=await ask(key,{contents:[{role:"user",parts:[{inlineData:{mimeType,data:audio.toString("base64")}},
-    {text:"Write down exactly the words spoken in this clip, and nothing else."}]}]});
+    {text:"Write down exactly the words spoken in this clip, and nothing else."}]}]},{job:"checking the voice"});
   return reply.parts.filter(p=>p.text && !p.thought).map(p=>p.text).join("");
 }
 

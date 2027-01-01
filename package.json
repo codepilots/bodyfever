@@ -10,6 +10,7 @@
     "deploy:tailnet": "tailscale serve --bg --https=8446 https+insecure://localhost:8443 && node scripts/serve-https.mjs",
     "deploy:tailnet:off": "tailscale serve --https=8446 off",
     "speech": "node --env-file-if-exists=.env scripts/record-speech.mjs",
+    "costs": "node scripts/costs.mjs",
     "replay": "node scripts/replay.mjs",
     "test": "node --test tests/"
   },

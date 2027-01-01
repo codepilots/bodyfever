@@ -34,6 +34,7 @@ No build step — ES modules and a Node.js 22.13+ server. Camera access requires
 npm start          # Node.js local server on port 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
+npm run costs         # tokens and price of today's Gemini requests, by model and job
 npm run replay        # list test recordings; add "-- last" to step through the newest
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
 npm run deploy:tailnet      # same server, shared with your own Tailscale devices on port 8446
