@@ -168,6 +168,30 @@ test("the avatar is told what is in the picture and when the player sits", () =>
   assert.equal(avatarTargets(standing(), world(standing())).seated, false);
 });
 
+test("shoulder rolls count modest shrugs, even if the start was tense", () => {
+  let seed = 7;
+  const noise = () => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 0.002;
+  // `lift` is in shoulder widths (0.16 in this figure); frames are 33 ms apart.
+  const shrug = (lift) => {
+    const pose = standing();
+    for (const i of [7, 8, 11, 12]) pose[i].y += noise();
+    for (const i of [11, 12]) pose[i].y -= lift * 0.16;
+    return pose;
+  };
+  const play = (lifts) => {
+    const detector = createMoveDetector({ ...MOVES["shoulder-rolls"], target: 99 });
+    let out;
+    lifts.forEach((lift, i) => (out = detector.update(readPose(shrug(lift)), i * 33)));
+    return out.progress;
+  };
+  const hold = (lift, seconds) => Array(Math.round(seconds * 30)).fill(lift);
+  const three = [0, 1, 2].flatMap(() => [...hold(0.08, 0.7), ...hold(0, 0.7)]);
+  assert.equal(play([...hold(0, 1), ...three]), 3);
+  assert.equal(play([...hold(0.08, 0.4), ...hold(0, 1), ...three]), 3, "started tense");
+  assert.equal(play(hold(0, 30)), 0, "sitting still");
+  assert.equal(play([...hold(0, 1), ...hold(0.02, 1), ...hold(0, 1)]), 0, "a breath");
+});
+
 test("counts one squat per down -> up cycle", () => {
   const frames = [175, 120, 90, 90, 90, 130, 175, 175, 175].map(knees);
   assert.equal(run(MOVES.squat, frames).progress, 1);

@@ -3,6 +3,8 @@
 // A rep move is a list of `steps` that must each be met, in order, to score 1.
 // A hold move is a `hold` test that must stay true for `seconds` in total.
 // `base` measurements are compared with where the player started (`d`).
+// `follow: true` smooths them and keeps re-learning the relaxed (highest) value,
+// for movements too small to trust a single starting measurement.
 // `sides: true` runs the move separately for the left (0) and right (1) side.
 // `rough: true` marks moves a single webcam can only approximate.
 //
@@ -141,8 +143,9 @@ export const MOVES = {
     { sides: true, rough: true },
   ),
   "knee-lifts": kneeRaise("Knees up!", 0.45),
-  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.1, (m, d) => d.neck > -0.04], {
+  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.05, (m, d) => d.neck > -0.022], {
     base: { neck: (m) => m.neck() },
+    follow: true, // a long neck is the relaxed position
     rough: true,
   }),
   "knee-bends": kneeBend("Bend those knees!", 135, 165),

@@ -3,6 +3,11 @@
 // A condition must hold for this many frames in a row: never score off one frame.
 const CONFIRM_FRAMES = 2;
 const BASE_FRAMES = 5;
+// For `follow` moves, per second: smoothing, and how fast the relaxed value is
+// re-learned upwards (soon) and downwards (slowly, so a held shrug still counts).
+const SMOOTH = 14;
+const RELAX_UP = 4;
+const RELAX_DOWN = 0.12;
 const MAX_DT = 0.25; // a stalled frame can't add more hold time than this
 
 export function createMoveDetector(move) {
@@ -11,6 +16,7 @@ export function createMoveDetector(move) {
   let tracks; // per side: next step and frames it has been met
   let base;
   let samples;
+  let smooth;
   let lastTime;
   let held;
   let nextSide; // which side to ask for next
@@ -20,6 +26,7 @@ export function createMoveDetector(move) {
     tracks = sides.map(() => ({ step: 0, frames: 0 }));
     base = null;
     samples = [];
+    smooth = null;
     lastTime = null;
     held = 0;
     nextSide = 0;
@@ -83,6 +90,15 @@ export function createMoveDetector(move) {
           }
         }
         return result(true);
+      }
+      if (move.follow) {
+        smooth ??= { ...base };
+        for (const key of Object.keys(values)) {
+          smooth[key] += (values[key] - smooth[key]) * (1 - Math.exp(-SMOOTH * dt));
+          const gap = smooth[key] - base[key];
+          base[key] += gap * (1 - Math.exp(-(gap > 0 ? RELAX_UP : RELAX_DOWN) * dt));
+          values[key] = smooth[key];
+        }
       }
       for (const key of Object.keys(values)) delta[key] = values[key] - base[key];
     }
