@@ -1,3 +1,4 @@
+import {mkdir, readFile, writeFile} from "node:fs/promises";
 import recipes from "../data/minigames.json" with {type:"json"};
 import themes from "../data/news-themes.json" with {type:"json"};
 import cast from "../data/characters.json" with {type:"json"};
@@ -10,7 +11,7 @@ const sensitive = /death|dead|dies\b|war\b|attack|kill|crash|shoot|flood|disaste
 const safe = s => typeof s === "string" && s.length > 3 && s.length <= 120 && !sensitive.test(s) && !/[<>]/.test(s);
 
 async function read(url, options = {}) {
-  const response = await fetch(url, {signal:AbortSignal.timeout(options.body ? 45000 : 4500),
+  const response = await fetch(url, {signal:AbortSignal.timeout(options.body ? 120000 : 4500),
     ...options, headers:{"User-Agent":"Bodyfever/1.0 (https://github.com/codepilots/bodyfever)",...options.headers}});
   if (!response.ok) throw Error("Upstream unavailable");
   return response.json();
@@ -102,13 +103,34 @@ export async function programme(day,key) {
   return {day,live,games};
 }
 
+const cacheDir = new URL("../.cache/", import.meta.url);
+
+// A live programme is good for its whole day, so keep it on disk and don't ask
+// Gemini again. Fallback programmes are never saved. Disk errors are ignored:
+// a read-only host just goes without the cache.
+export async function cachedProgramme(day,key,{dir=cacheDir,make=programme}={}) {
+  const file=new URL(`daily-${day}.json`,dir);
+  try {
+    const saved=JSON.parse(await readFile(file,"utf8"));
+    if(saved.day===day && saved.live && saved.games?.length===5) return saved;
+  } catch { /* Nothing usable saved yet. */ }
+  const show=await make(day,key);
+  if(show.live) {
+    try {
+      await mkdir(dir,{recursive:true});
+      await writeFile(file,JSON.stringify(show));
+    } catch { /* Serving the show matters more than saving it. */ }
+  }
+  return show;
+}
+
 // Coalesce concurrent requests and retry failed editions after five minutes.
 let cache;
 export default async function daily(req,res) {
   if(req.method!=="GET") return res.writeHead(405).end();
   const day=new Date().toISOString().slice(0,10);
   if(cache?.day!==day || Date.now()>=cache.retry) {
-    cache={day,retry:Infinity,promise:programme(day,process.env.GEMINI_API_KEY)};
+    cache={day,retry:Infinity,promise:cachedProgramme(day,process.env.GEMINI_API_KEY)};
   }
   const entry=cache;
   const show=await entry.promise;

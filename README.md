@@ -37,6 +37,7 @@ npm test           # unit tests for the detectors (node --test)
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
 npm run deploy:tailnet      # same server, shared with your own Tailscale devices on port 8446
 npm run deploy:tailnet:off  # stop sharing
+# Live daily programmes are saved in .cache/ (delete the file to ask Gemini again)
 ```
 
 What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → one short game for each of the 39 movements in `data/nhs-exercises.json` (rep or hold, confirmed over several frames, visibility gate) → HUD with target and win state. Once the player is in frame the camera picture is replaced by a flat-coloured 3D avatar (three.js; CC0 Quaternius bodies) with bouncy preset hair; its starting body is guessed on-device (face-api) and can be changed. Arm and upper-body moves also have seated versions that need no hips in view. Video entries are linked out. Some moves can only be roughly detected with one webcam and say so on screen.
