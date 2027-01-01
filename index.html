@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Bodyfever — webcam fitness microgames</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="bar">
+        <h1 class="logo">BODY<span>FEVER</span></h1>
+        <p class="tag">webcam fitness microgames</p>
+      </header>
+
+      <section class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+
+        <div class="hud" aria-live="polite">
+          <div class="game-name">MINIGAME</div>
+          <div class="game-title">SQUATS!</div>
+          <div class="reps" id="reps">0</div>
+          <div class="reps-label">REPS</div>
+          <div class="pill" id="person" data-on="0">NO PLAYER</div>
+          <div class="state" id="state">WAITING</div>
+          <div class="debug">knee <span id="angle">—</span></div>
+        </div>
+
+        <div class="gate" id="gate">
+          <div class="gate-card">
+            <p class="gate-kicker">PROTOTYPE 01</p>
+            <p class="gate-title">SQUAT COUNTER</p>
+            <p class="gate-sub">
+              Stand back so your whole body is in frame, then squat down and stand up.
+            </p>
+            <button id="start-btn" type="button">START CAMERA</button>
+            <p class="gate-status" id="gate-status">Camera stays on this device.</p>
+            <p class="gate-error" id="gate-error" role="alert"></p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        Pose: MediaPipe Pose Landmarker (Apache-2.0) · runs on-device
+      </footer>
+    </main>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

@@ -26,14 +26,27 @@ Avoid-list framing: pitch it as a **game** ("WarioWare-style microgame collectio
 - GDELT DOC API was considered (unrestricted use, citation) but returned HTTP 429 on every probe; not used as primary.
 - NewsAPI.org free tier: avoided — terms forbid production/staging use.
 
+## Run locally
+
+No build step — plain ES modules served statically. Camera access requires `https://` or `http://localhost`.
+
+```bash
+npm start          # python3 -m http.server 8000
+# open http://localhost:8000 and press START CAMERA
+npm test           # unit tests for the detectors (node --test)
+```
+
+What's in the prototype (v0.1): webcam → MediaPipe Pose Landmarker (pinned `@mediapipe/tasks-vision@1.5.0`, `pose_landmarker_lite`) → live skeleton overlay → squat rep counter (hip–knee–ankle angle, hysteresis, visibility gate) → HUD with rep count and live knee angle.
+
 ## Credits
 
 See [CREDITS.md](CREDITS.md) for third-party libraries, models and data sources with licences and attribution.
 
 ## Status
 
-- 2027-01-01: project created, repo initialised. No application code yet.
-- Name cleared 2027-01-01 (see vault note `Projects/Bodyfever/Overview.md`).
+- 2027-01-01: project created, repo initialised.
+- 2027-01-01: v0.1 prototype — camera loop, pose landmarker, skeleton overlay, squat counter + unit tests (issue #1).
+- Name checked 2027-01-01 (no live trademark found; descriptive phrase).
 
 ## Licence
 

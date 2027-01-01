@@ -1,0 +1,12 @@
+{
+  "name": "bodyfever",
+  "private": true,
+  "version": "0.1.0",
+  "description": "WarioWare-style webcam fitness microgames generated from today's news with the Gemini API",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/"
+  },
+  "license": "MIT"
+}
