@@ -17,6 +17,11 @@ const els = {
   angle: $("angle"),
   person: $("person"),
   state: $("state"),
+  controls: $("camera-controls"),
+  cameraField: $("camera-field"),
+  cameraSelect: $("camera-select"),
+  zoomField: $("zoom-field"),
+  zoom: $("zoom"),
 };
 
 const detector = createSquatDetector();
@@ -29,6 +34,8 @@ let lastVideoTime = -1;
 let starting = false;
 
 els.start.addEventListener("click", start);
+els.cameraSelect.addEventListener("change", switchCamera);
+els.zoom.addEventListener("input", () => setZoom(Number(els.zoom.value)));
 
 async function start() {
   if (starting) return;
@@ -46,9 +53,7 @@ async function start() {
       drawing = new poseModule.DrawingUtils(els.canvas.getContext("2d"));
     }
     setGateStatus("Requesting camera…");
-    stream = await getCameraStream();
-    els.video.srcObject = stream;
-    await els.video.play();
+    await openCamera();
     els.gate.hidden = true;
     els.stage.classList.add("live");
     lastVideoTime = -1;
@@ -64,7 +69,76 @@ async function start() {
   }
 }
 
-async function getCameraStream() {
+async function openCamera(deviceId) {
+  // Release the old camera first: many phones can only open one at a time.
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = await getCameraStream(deviceId);
+  els.video.srcObject = stream;
+  await els.video.play();
+  lastVideoTime = -1;
+  await showCameraControls();
+}
+
+async function switchCamera() {
+  const previous = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+  els.cameraSelect.disabled = true;
+  try {
+    await openCamera(els.cameraSelect.value);
+  } catch (err) {
+    console.error("[bodyfever] camera switch failed", err);
+    try {
+      await openCamera(previous);
+    } catch (fallbackErr) {
+      // Neither camera opens: go back to the start gate with a retry button.
+      els.gate.hidden = false;
+      els.stage.classList.remove("live");
+      els.controls.hidden = true;
+      cancelAnimationFrame(rafId);
+      els.gateError.textContent = describeError(fallbackErr);
+    }
+  } finally {
+    els.cameraSelect.disabled = false;
+  }
+}
+
+async function showCameraControls() {
+  const track = stream.getVideoTracks()[0];
+  const settings = track.getSettings();
+
+  // Selfie view is mirrored; a rear camera should not be.
+  els.stage.classList.toggle("rear", settings.facingMode === "environment");
+
+  const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(
+    (d) => d.kind === "videoinput" && d.deviceId,
+  );
+  els.cameraSelect.replaceChildren(
+    ...cameras.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId)),
+  );
+  els.cameraSelect.value = settings.deviceId;
+  els.cameraField.hidden = cameras.length < 2;
+
+  const zoom = track.getCapabilities?.().zoom;
+  els.zoomField.hidden = !zoom || zoom.max <= zoom.min;
+  if (!els.zoomField.hidden) {
+    els.zoom.min = zoom.min;
+    els.zoom.max = zoom.max;
+    els.zoom.step = zoom.step || 0.1;
+    els.zoom.value = zoom.min; // start as wide as the camera goes
+    await setZoom(zoom.min);
+  }
+
+  els.controls.hidden = els.cameraField.hidden && els.zoomField.hidden;
+}
+
+async function setZoom(value) {
+  try {
+    await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: value }] });
+  } catch (err) {
+    console.warn("[bodyfever] zoom failed", err);
+  }
+}
+
+async function getCameraStream(deviceId) {
   if (!navigator.mediaDevices?.getUserMedia) {
     const err = new Error("Camera API unavailable in this context");
     err.name = "UnsupportedError";
@@ -72,9 +146,10 @@ async function getCameraStream() {
   }
   return navigator.mediaDevices.getUserMedia({
     video: {
-      width: { ideal: 640 },
-      height: { ideal: 480 },
-      facingMode: "user",
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
+      zoom: true, // asks for zoom control; ignored by cameras without it
     },
     audio: false,
   });
@@ -110,6 +185,7 @@ function loop() {
   if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
+    els.stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
   }
 
   let result = null;

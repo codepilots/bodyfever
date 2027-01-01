@@ -85,6 +85,38 @@ body {
   pointer-events: none;
 }
 
+.stage.rear #video,
+.stage.rear #overlay {
+  transform: none;
+}
+
+.camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.camera-controls[hidden],
+.camera-controls [hidden] {
+  display: none;
+}
+
+.camera-controls select {
+  max-width: 260px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.camera-controls input {
+  vertical-align: middle;
+}
+
 .hud {
   position: absolute;
   top: 14px;
