@@ -1,6 +1,6 @@
 import {settings} from "./settings.js";
 import {NEWS_FEEDS} from "./news-feeds.js";
-import {bulletin,exerciseName,lineup} from "./broadcast-script.js";
+import {bulletin,exerciseName,lineup,shorten} from "./broadcast-script.js";
 import {createGuide,directions} from "./guidance.js";
 import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
@@ -30,6 +30,7 @@ document.addEventListener("keydown",event=>{
   if(playing && event.key==="Escape") button.click();
 });
 const results=[];
+let rounds=5;
 let show,queue,game,detector,advance,waiting,request,playing=false;
 
 function controls(active){
@@ -75,6 +76,7 @@ button.onclick=async()=>{
   text("detail","Tuning in…");
   const current=request=new AbortController();
   const {feed,reps}=settings();
+  rounds=settings().rounds;
   const feedLabel=NEWS_FEEDS[feed];
   text("audio-title","Preparing "+feedLabel);
   try {
@@ -88,6 +90,8 @@ button.onclick=async()=>{
       const line=show.narration?.[i];
       return line?.challenge ? line : bulletin(round,show.live && i<5?round.topic:"");
     });
+    queue=shorten(queue,rounds);
+    show.narration=shorten(show.narration,rounds);
     // Include framing, every movement step, and both endings for every round.
     const texts=new Set(queue.flatMap((round,i)=>[
       ...directions(round),show.narration[i].win,show.narration[i].miss
@@ -163,7 +167,7 @@ function next(now){
   const unit=game.move==="march-on-the-spot"?"steps":MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
   text("clock",game.seconds+"s");
   el("meter").setAttribute("aria-label",game.target+" "+unit);
-  text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / 5");
+  text("number",game.key==="boss"?game.topic:"ROUND "+(results.length+1)+" / "+rounds);
   text("game-name",game.title);
   text("goal",game.script.challenge);
   text("story",show.live && game.key!=="boss"?game.topic:"");
@@ -171,7 +175,7 @@ function next(now){
   el("score").dataset.unit=unit;
   text("score",game.target+" "+unit);
   text("ticker",[(show.live?"DAILY":"LOCAL"),game.key==="boss"?game.topic:
-    (results.length+1)+"/5 • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
+    (results.length+1)+"/"+rounds+" • "+game.title+(show.live?" • "+game.topic:""),game.goal+" • "+game.target+" "+unit].join(" — "));
 }
 
 // The lead story's own set and prop, printed as the front-page picture.
@@ -197,16 +201,16 @@ function frontPage({prop,backdrop}){
 function paper(){
   controls(false);
   strip.hidden=true;
-  const wins=results.slice(0,5).filter(x=>x.won);
-  const boss=results.slice(5).every(x=>x.won);
+  const wins=results.slice(0,rounds).filter(x=>x.won);
+  const boss=results.slice(rounds).every(x=>x.won);
   const best=wins[0]?.game ?? results[0].game;
-  text("dateline",show.day+" • "+(show.live?NEWS_FEEDS[show.feed ?? settings().feed]:"Local edition")+" • "+wins.length+"/5 wins");
+  text("dateline",show.day+" • "+(show.live?NEWS_FEEDS[show.feed ?? settings().feed]:"Local edition")+" • "+wins.length+"/"+rounds+" wins");
   text("headline",boss?"Local hero breaks the news machine":wins.length?
     best.title+" steals the show":"Underdog demands a recount");
   frontPage(best);
   text("byline","“"+(wins[0]?best.script.win:best.script.miss).replace(/^(Relax|Stand up)\. /,"")+"” say witnesses. "+
     (boss?"Both boss gears stopped.":"The boss prints another edition."));
-  el("scores").replaceChildren(...results.slice(0,5).map(({game,won})=>{
+  el("scores").replaceChildren(...results.slice(0,rounds).map(({game,won})=>{
     const item=document.createElement("li");
     item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss);
     return item;

@@ -66,6 +66,13 @@ function updateFeed(){
 }
 feedSelect.addEventListener("change",updateFeed);
 updateFeed();
+function updateRounds(){
+  const {rounds}=saveSettings({rounds:$("rounds-select").value});
+  $("rounds-label").textContent=["One story","Two stories","Three stories","Four stories","Five stories"][rounds-1];
+}
+$("rounds-select").value=saved.rounds;
+$("rounds-select").addEventListener("change",updateRounds);
+updateRounds();
 $("reps-select").value=saved.reps;
 $("reps-select").addEventListener("change",()=>saveSettings({reps:$("reps-select").value}));
 $("open-settings").onclick=()=>settingsDialog.showModal();

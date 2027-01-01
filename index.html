@@ -23,7 +23,7 @@
         <div id="newsbar">
           <button type="button" id="daily" disabled>PLAY DAILY SHOW</button>
           <span id="bulletin" hidden><b>BF NEWS</b> <span id="ticker" aria-live="polite"></span></span>
-          <span id="teaser"><strong id="feed-label">Mixed news</strong> · Five stories. One boss.</span>
+          <span id="teaser"><strong id="feed-label">Mixed news</strong> · <span id="rounds-label">Five stories</span>. One boss.</span>
         </div>
         <button id="open-settings" class="settings-button" type="button">⚙ Settings</button>
       </header>
@@ -120,6 +120,15 @@
             <label for="news-feed">News feed</label>
             <select id="news-feed"></select>
             <p class="settings-help">Choose the stories for your next show.</p>
+            <label for="rounds-select">Rounds</label>
+            <select id="rounds-select">
+              <option value="1">1 round</option>
+              <option value="2">2 rounds</option>
+              <option value="3">3 rounds</option>
+              <option value="4">4 rounds</option>
+              <option value="5" selected>5 rounds (full show)</option>
+            </select>
+            <p class="settings-help">The boss always comes after these.</p>
             <label for="reps-select">Reps per round</label>
             <select id="reps-select">
               <option value="0">Let the show choose (2 or 3)</option>
