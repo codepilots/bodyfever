@@ -226,7 +226,7 @@ test("a hold adds time only while the pose is held", () => {
 
 test("a baseline move measures from where the player started", () => {
   const tiptoe = standing().map((l) => ({ ...l, y: l.y - 0.03 }));
-  const frames = [...Array(6).fill(standing()), ...twice(tiptoe), ...twice(standing())];
+  const frames = [...Array(6).fill(standing()), ...twice(tiptoe), ...Array(3).fill(standing())];
   assert.equal(run(MOVES["calf-raises"], frames).progress, 1);
 });
 

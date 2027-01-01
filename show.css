@@ -110,3 +110,19 @@ body:has(.on-air) { overflow:hidden }
 .audio-actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center }
 .audio-actions button { border:0; border-radius:10px; padding:14px 20px; min-height:48px; font:900 16px system-ui; cursor:pointer; background:var(--lime); color:#191435 }
 #audio-retry { background:#39345b; color:white }
+
+/* How close the movement is to counting. It sits under the avatar, above the score. */
+#effort { position:absolute; left:0; right:0; bottom:26%; height:2cqh; background:#17112acc; z-index:2 }
+#effort[hidden] { display:none }
+#effort i { display:block; height:100%; background:#ffc733; transform-origin:left; transform:scaleX(0) }
+#effort[data-close="nearly"] i { background:#ff8a2b }
+#effort[data-close="yes"] i { background:#49e9ff }
+
+/* Zoomed camera view of the joints being measured. */
+#closeup {
+  position:absolute; left:2%; top:18%; width:min(40%,340px,40dvh); aspect-ratio:1; z-index:3;
+  border:4px solid #ff4fb8; border-radius:14px; background:#17112a; pointer-events:none;
+}
+#closeup[hidden] { display:none }
+.on-air #closeup { left:auto; right:2%; top:12% }
+@media (max-aspect-ratio: 1/1) { .on-air #closeup { top:20% } }

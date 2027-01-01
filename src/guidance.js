@@ -19,9 +19,22 @@ export function stepDirections(game){
   return [...new Set(cues)];
 }
 
+/** Everything the game may say about a move that is not counting. */
+export function tips(id){
+  const move=MOVES[id];
+  const all=[...(move.steps ?? [move.hold])].flatMap(step=>step.checks ?? []).map(check=>check.tip);
+  return [...new Set([...all,move.other,move.steadyTip].filter(Boolean))];
+}
+
+/** A tip for the screen, warmer when the player is close. */
+export function tipText(out){
+  if(!out.tip) return "";
+  return out.amount>=.6?"Nearly! "+out.tip:out.tip;
+}
+
 export function directions(game){
   const ready=MOVES[game.move].ready;
-  return [...new Set([...framing,...(ready?[phrase(ready)]:[]),...stepDirections(game)])];
+  return [...new Set([...framing,...(ready?[phrase(ready)]:[]),...stepDirections(game),...tips(game.move)])];
 }
 
 export function movementCue(move,out){
@@ -49,7 +62,7 @@ function direction(game,out,s,found){
 
 // Speak each transition once. Give the player time to respond before repeating.
 export function createGuide(game){
-  let lostAt, last="", spokenAt=0;
+  let lostAt, last="", spokenAt=0, tipped="", tipAt=0;
   return (out,s,found,now)=>{
     if(s.done) return {};
     const cue=direction(game,out,s,found);
@@ -57,9 +70,16 @@ export function createGuide(game){
       lostAt??=now;
       if(now-lostAt<1500) return {cue};
     } else lostAt=undefined;
-    if(cue===last && (out.holding || now-spokenAt<REPEAT)) return {cue};
+    // Waiting for a flash or a green light is not being stuck.
+    const waiting=cue==="Hold" || (game.key==="dodge" && cue==="Stand up");
+    if(s.ready && out.stuck && !waiting){
+      // Keep a tip up long enough to read, even if the reading flickers.
+      if(!tipped || (out.tip!==tipped && now-tipAt>1500)){ tipped=out.tip; tipAt=now; }
+    } else tipped="";
+    const tip=tipped?tipText({...out,tip:tipped}):"";
+    if(cue===last && (out.holding || now-spokenAt<REPEAT)) return {cue,tip};
     last=cue;
     spokenAt=now;
-    return {cue,say:cue};
+    return {cue,tip,say:tipped || cue};
   };
 }

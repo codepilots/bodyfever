@@ -1,6 +1,6 @@
 import { settings, saveSettings } from "./settings.js";
 import { NEWS_FEEDS } from "./news-feeds.js";
-import { movementCue } from "./guidance.js";
+import { movementCue, tipText } from "./guidance.js";
 import { broadcast, renderShow } from "./show.js";
 // Bodyfever prototype: webcam -> MediaPipe Pose Landmarker -> skeleton overlay
 // -> move detector -> HUD.
@@ -10,6 +10,7 @@ import { createAvatar, HAIR_STYLES } from "./avatar.js";
 import { createBodyGuesser } from "./gender.js";
 import { createPoseLandmarker } from "./pose.js";
 import { framingHint } from "./framing.js";
+import { createCloseup } from "./closeup.js";
 import { createMoveDetector } from "./detectors.js";
 import { HEAD_AND_SHOULDERS, MOVES, SEATED, isVideo } from "./moves.js";
 import { readPose } from "./signals.js";
@@ -354,6 +355,7 @@ async function switchCamera() {
       els.stage.classList.remove("live");
       els.controls.hidden = true;
       cancelAnimationFrame(rafId);
+      closeup.hide();
       setGateError(describeError(fallbackErr));
     }
   } finally {
@@ -447,6 +449,7 @@ function setGateError(text) {
   els.gateError.textContent = els.settingsError.textContent = text;
 }
 
+const closeup = createCloseup($("closeup"));
 let trackedPoints;
 // Match object-fit:contain and the camera mirror while the model loads.
 function cameraAnchors() {
@@ -505,7 +508,7 @@ function loop() {
     pose = readPose(screen, result.worldLandmarks?.[0] ?? screen);
   }
   trackedPoints=landmarks;
-  const round = broadcast(pose, performance.now());
+  const round = broadcast(pose, performance.now(), landmarks);
   if (els.stage.classList.contains("on-air")) {
     updateView(landmarks, result.worldLandmarks?.[0], Boolean(landmarks) && (round?.visible ?? true));
     return;
@@ -514,6 +517,8 @@ function loop() {
   const inFrame = Boolean(landmarks) && out.visible;
   updateView(landmarks, result.worldLandmarks?.[0], inFrame || out.done);
   showProgress(out, Boolean(landmarks), landmarks);
+  closeup.update({ id: moveId, move, picture: video, landmarks, out, now, stuck: out.stuck && !out.done,
+    aspect: canvas.width / canvas.height, mirror: !els.stage.classList.contains("rear") });
   checkCloseUp(landmarks);
 }
 
@@ -543,7 +548,9 @@ function showProgress(out, playerFound, landmarks) {
   // While the avatar is still up, a brief dropout isn't worth shouting about.
   const flicker = (!playerFound || !out.visible) && els.stage.classList.contains("avatar-on");
   els.fix.textContent =
-    out.done || flicker || out.visible
+    out.visible && out.stuck && !out.done
+      ? tipText(out).toUpperCase()
+      : out.done || flicker || out.visible
       ? ""
       : playerFound
         ? framingHint(out.missing, landmarks)

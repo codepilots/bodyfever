@@ -1,11 +1,13 @@
 import {settings} from "./settings.js";
 import {NEWS_FEEDS} from "./news-feeds.js";
 import {bulletin,exerciseName,lineup,shorten} from "./broadcast-script.js";
-import {createGuide,directions} from "./guidance.js";
+import {framingHint} from "./framing.js";
+import {createGuide,directions,tips} from "./guidance.js";
 import {guideCue,endGuide,unlock,prepare,preload,resumeAudio,speak,speaking,silence} from "./narrator.js";
 import {FLOOR,COLORS,paintArt} from "./art.js";
 import {playfield} from "./playfield.js";
 import {MOVES} from "./moves.js";
+import {createCloseup} from "./closeup.js";
 import {createMoveDetector} from "./detectors.js";
 import {createRound} from "./round.js";
 
@@ -53,6 +55,8 @@ button.onclick=async()=>{
     request?.abort();
     controls(false);
     strip.hidden=true;
+    closeup.hide();
+    showEffort({});
     el("move-select").dispatchEvent(new Event("change"));
     return;
   }
@@ -162,6 +166,7 @@ function next(now){
   speak(results.length);
   detector=createMoveDetector({...MOVES[game.move],target:Infinity});
   advance=createRound(game);
+  game.tried=new Map();
   game.guide=createGuide(game);
   el("scene").hidden=false;
   const unit=game.move==="march-on-the-spot"?"steps":MOVES[game.move].hold?"sec":game.key==="dodge"?"dodges":game.key==="charge"?"bars":"reps";
@@ -210,9 +215,9 @@ function paper(){
   frontPage(best);
   text("byline","“"+(wins[0]?best.script.win:best.script.miss).replace(/^(Relax|Stand up)\. /,"")+"” say witnesses. "+
     (boss?"Both boss gears stopped.":"The boss prints another edition."));
-  el("scores").replaceChildren(...results.slice(0,rounds).map(({game,won})=>{
+  el("scores").replaceChildren(...results.slice(0,rounds).map(({game,won,why})=>{
     const item=document.createElement("li");
-    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss);
+    item.textContent=(won?"★ ":"○ ")+game.title+" — "+(won?game.script.win:game.script.miss)+(why?" "+why:"");
     return item;
   }));
   el("transcript").replaceChildren(...results.map(({game},i)=>{
@@ -231,6 +236,25 @@ function paper(){
   el("edition").scrollIntoView({block:"nearest"});
 }
 
+// The bar fills with the movement. Full means it counted.
+function showEffort({amount}){
+  const bar=el("effort");
+  bar.hidden=amount===undefined;
+  if(bar.hidden) return;
+  bar.firstElementChild.style.transform="scaleX("+amount+")";
+  bar.dataset.close=amount>=.98?"yes":amount>=.6?"nearly":"";
+}
+
+/** What most often stopped the move counting in a missed round. */
+function reason(game){
+  if((game.unseen ?? 0)>game.frames*.4) return "Tip: I couldn’t see enough of you. Check the camera view.";
+  const known=tips(game.move);
+  const [tip]=[...game.tried].filter(([t])=>known.includes(t)).sort((a,b)=>b[1]-a[1])[0] ?? [];
+  return tip?"Tip: "+tip[0].toLowerCase()+tip.slice(1)+".":"";
+}
+
+const closeup=createCloseup(el("closeup"));
+
 function animate(s,out){
   frame={game,s,out,end:performance.now()};
   const value=s.progress*game.target;
@@ -241,7 +265,7 @@ function animate(s,out){
   text("detail",exerciseName(game));
 }
 
-export function broadcast(pose,now){
+export function broadcast(pose,now,landmarks){
   button.disabled=!stage.classList.contains("live");
   if(!playing || !queue || now<waiting) return;
   if(!game){
@@ -260,15 +284,27 @@ export function broadcast(pose,now){
   if(help.say) guideCue(help.say);
   animate(s,out);
   text("clock",s.ready?Math.ceil(s.left)+"s":"Paused");
+  // Say what is wrong in the small line under the big direction.
+  const unseen=!out.visible && pose && landmarks?framingHint(out.missing,landmarks):"";
+  if(help.tip || unseen) text("detail",help.tip || unseen);
+  showEffort(s.ready?out:{});
+  closeup.update({id:game.move,move:MOVES[game.move],picture:el("video"),landmarks,out,now,
+    aspect:el("video").videoWidth/el("video").videoHeight,stuck:Boolean(help.tip),mirror:!stage.classList.contains("rear")});
+  if(out.visible && out.tip) game.tried.set(out.tip,(game.tried.get(out.tip) ?? 0)+1);
+  if(unseen) game.unseen=(game.unseen ?? 0)+1;
+  game.frames=(game.frames ?? 0)+1;
   if(help.cue) text("cue",help.cue.toUpperCase());
   if(s.done){
     endGuide();
     const payoff=s.won?game.script.win:game.script.miss;
     guideCue(payoff);
-    results.push({game,won:s.won});
+    const why=s.won?"":reason(game);
+    showEffort({});
+    closeup.hide();
+    results.push({game,won:s.won,why});
     panel.dataset.state=s.won?"win":"miss";
     text("cue",s.won?"NAILED IT!":"OOPS!");
-    text("detail",payoff);
+    text("detail",why || payoff);
     text("ticker",game.title+" • "+payoff);
     waiting=now+1800;
     game=null;

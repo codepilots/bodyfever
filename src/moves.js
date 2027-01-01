@@ -14,18 +14,36 @@
 const reps = (hint, steps, extra = {}) => ({ hint, steps, target: 5, ...extra });
 const hold = (hint, test, extra = {}) => ({ hint, hold: test, target: 5, ...extra });
 
+// A step made of checks can say how close the player is and what to change.
+// more/less: read a number that should pass `limit`. `rest` is its value before moving.
+// keep: something that must simply be true.
+const more = (read, limit, rest, tip) => ({ near: (...a) => (read(...a) - rest) / (limit - rest), tip, limit, rest });
+const less = more;
+const keep = (test, tip) => ({ near: (...a) => (test(...a) ? 1 : 0), tip, strict: true });
+const checks = (...list) => Object.assign((...a) => list.every((c) => c.near(...a) >= 1), { checks: list });
+
 const both = (fn) => fn(0) && fn(1);
 const either = (fn) => fn(0) || fn(1);
 const mean = (fn) => (fn(0) + fn(1)) / 2;
 
-const kneeBend = (hint, down, up, extra) =>
-  reps(hint, [(m) => mean(m.knee) < down, (m) => mean(m.knee) > up], extra);
+const lowest = (fn) => Math.min(fn(0), fn(1));
+const highest = (fn) => Math.max(fn(0), fn(1));
+
+const kneeBend = (hint, down, up, extra, tip = "Squat lower") =>
+  reps(hint, [
+    checks(less((m) => mean(m.knee), down, 172, tip)),
+    checks(more((m) => mean(m.knee), up, down, "Stand up straight")),
+  ], extra);
 
 // A knee coming up, measured against where it started.
 const kneeRaise = (hint, rise, extra) =>
-  reps(hint, [(m, d, s) => d[`knee${s}`] > rise, (m, d, s) => d[`knee${s}`] < rise / 3], {
+  reps(hint, [
+    checks(more((m, d, s) => d[`knee${s}`], rise, 0, "Knee higher")),
+    checks(less((m, d, s) => d[`knee${s}`], rise / 3, rise, "Foot right down")),
+  ], {
     sides: true,
     alternate: true,
+    other: "Other leg",
     base: {
       knee0: (m) => -m.p("knee", 0).y / m.torso(),
       knee1: (m) => -m.p("knee", 1).y / m.torso(),
@@ -38,8 +56,15 @@ const pullDown = (hint, minGap, extra, up = "above", gap = "gap") =>
   reps(
     hint,
     [
-      (m) => both((s) => m[up](m.p("wrist", s), m.p("shoulder", s)) > 0.5 && m.elbow(s) > 140),
-      (m) => both((s) => m.elbow(s) < 100 && m[up](m.p("wrist", s), m.p("shoulder", s)) > -0.2) && m[gap]("wrist") > minGap,
+      checks(
+        more((m) => lowest((s) => m[up](m.p("wrist", s), m.p("shoulder", s))), 0.5, -0.8, "Reach higher"),
+        more((m) => lowest(m.elbow), 140, 60, "Straighten your arms"),
+      ),
+      checks(
+        less((m) => highest(m.elbow), 100, 165, "Pull lower"),
+        keep((m) => both((s) => m[up](m.p("wrist", s), m.p("shoulder", s)) > -0.2), "Hands by your shoulders"),
+        keep((m) => m[gap]("wrist") > minGap, "Hands wider"),
+      ),
     ],
     extra,
   );
@@ -50,15 +75,47 @@ const pressUp = (hint, up = "above") =>
     (m) => mean(m.elbow) > 150,
   ]);
 
+// `raise` is "armRaise" standing, "armAngle" seated. A curl towards the camera
+// never looks fully bent, and a hanging arm never looks fully straight.
+const armCurl = (raise) =>
+  reps("Curl it up!", [
+    checks(
+      less((m, d, s) => m.elbow(s), 75, 155, "Bend your elbow more"),
+      keep((m, d, s) => m[raise](s) < 45, "Tuck your elbow in"),
+    ),
+    checks(more((m, d, s) => m.elbow(s), 138, 75, "Straighten your arm")),
+  ], { sides: true, alternate: true, other: "Other arm", see: 0.3 });
+
+const sideLean = (measure, out, back) =>
+  reps("Lean like a palm tree!", [
+    checks(more((m, d, s) => m[measure]() * (s ? -1 : 1), out, 0, "Lean further")),
+    checks(less((m) => Math.abs(m[measure]()), back, out, "Back up straight")),
+  ], { sides: true, alternate: true, other: "Other side" });
+
+const openArms = (raise) =>
+  hold("Open those arms wide!", checks(
+    keep((m) => both((s) => m[raise](s) > 70 && m[raise](s) < 115), "Arms level with your shoulders"),
+    more((m) => lowest(m.elbow), 140, 60, "Straighten your arms"),
+  ), { first: { say: "ARMS WIDE", test: (m) => both((s) => m[raise](s) > 70 && m[raise](s) < 115) } });
+
 const shoulderHeight = { height: (m) => -m.mid("shoulder").y / m.torso() };
 const hipPosition = { x: (m) => m.mid("hip").x / m.torso() };
 
 export const MOVES = {
   // Strength
   "sit-to-stand": kneeBend("Sit down, then stand up!", 115, 155),
-  "mini-squats": kneeBend("Little dips!", 145, 165),
-  "calf-raises": reps("Up on your toes!", [(m, d) => d.height > 0.07, (m, d) => d.height < 0.03], {
-    base: shoulderHeight,
+  "mini-squats": kneeBend("Little dips!", 145, 163, {}, "Bend your knees more"),
+  "calf-raises": reps("Up on your toes!", [
+    checks(less((m, d) => d.low, -0.05, 0, "Higher on your toes")),
+    checks(more((m, d) => d.low, -0.022, -0.05, "Heels right down")),
+  ], {
+    // How low the shoulders are. Feet are too small, and too often hidden, to measure.
+    base: { low: (m) => m.mid("shoulder").y / m.torso() },
+    follow: true, // standing flat is the lowest, relaxed position
+    jump: 0.3, // a bigger change means the player moved, so start measuring again
+    steady: (m) => !m.sees("knee") || !m.sees("ankle") || mean(m.knee) > 148,
+    steadyTip: "Keep your legs straight",
+    small: true, // too small to see on the avatar, so always show the close-up
   }),
   "sideways-leg-lift": reps(
     "Kick out to the side!",
@@ -71,11 +128,7 @@ export const MOVES = {
     { sides: true, alternate: true, rough: true },
   ),
   "wall-press-up": pressUp("Push the wall away!"),
-  "biceps-curls": reps(
-    "Curl it up!",
-    [(m, d, s) => m.elbow(s) < 60 && m.armRaise(s) < 35, (m, d, s) => m.elbow(s) > 150 && m.armRaise(s) < 35],
-    { sides: true, alternate: true },
-  ),
+  "biceps-curls": armCurl("armRaise"),
 
   // Balance
   "sideways-walking": reps("Shuffle side to side!", [(m, d) => d.x > 0.4, (m, d) => d.x < -0.4], {
@@ -116,11 +169,7 @@ export const MOVES = {
     target: 3,
   }),
   "neck-stretch": hold("Ear towards shoulder!", (m) => Math.abs(m.headTilt()) > 18),
-  "sideways-bend": reps(
-    "Lean like a palm tree!",
-    [(m, d, s) => m.lean() * (s ? -1 : 1) > 15, (m) => Math.abs(m.lean()) < 6],
-    { sides: true, alternate: true },
-  ),
+  "sideways-bend": sideLean("lean", 15, 6),
   "calf-stretch": hold(
     "Big step back, front knee bent!",
     (m) => m.gap("ankle") > 0.4 && either((s) => m.knee(s) < 155 && m.knee(1 - s) > 160),
@@ -128,11 +177,7 @@ export const MOVES = {
   ),
 
   // Sitting
-  "chest-stretch": hold(
-    "Open those arms wide!",
-    (m) => both((s) => m.armRaise(s) > 70 && m.armRaise(s) < 115 && m.elbow(s) > 140),
-    { first: { say: "ARMS WIDE", test: (m) => both((s) => m.armRaise(s) > 70 && m.armRaise(s) < 115) } },
-  ),
+  "chest-stretch": openArms("armRaise"),
   "upper-body-twist": reps(
     "Twist your shoulders!",
     [(m, d, s) => m.twist() * (s ? -1 : 1) > 25, (m) => Math.abs(m.twist()) < 10],
@@ -150,18 +195,25 @@ export const MOVES = {
   "heel-digs": reps(
     "Dig those heels!",
     [
-      (m, d, s) => m.above(m.p("toe", s), m.p("heel", s)) > 0.06 && m.knee(s) > 150,
-      (m, d, s) => m.above(m.p("toe", s), m.p("heel", s)) < 0.02,
+      checks(
+        more((m, d, s) => m.above(m.p("toe", s), m.p("heel", s)), 0.06, 0, "Toes up"),
+        more((m, d, s) => m.knee(s), 150, 100, "Straighten your leg"),
+      ),
+      checks(less((m, d, s) => m.above(m.p("toe", s), m.p("heel", s)), 0.02, 0.06, "Foot flat")),
     ],
-    { sides: true, alternate: true, rough: true },
+    { sides: true, alternate: true, rough: true, other: "Other leg" },
   ),
   "knee-lifts": kneeRaise("Knees up!", 0.45),
-  "shoulder-rolls": reps("Shrug and roll!", [(m, d) => d.neck < -0.05, (m, d) => d.neck > -0.022], {
+  "shoulder-rolls": reps("Shrug and roll!", [
+    checks(less((m, d) => d.neck, -0.05, 0, "Shrug higher")),
+    checks(more((m, d) => d.neck, -0.022, -0.05, "Drop your shoulders")),
+  ], {
     base: { neck: (m) => m.neck() },
     follow: true, // a long neck is the relaxed position
+    small: true,
     rough: true,
   }),
-  "knee-bends": kneeBend("Bend those knees!", 135, 165),
+  "knee-bends": kneeBend("Bend those knees!", 135, 162, {}, "Bend your knees more"),
 
   // Stretches
   "buttock-stretch": hold("Hug a knee to your chest!", (m) => either((s) => m.hipBend(s) < 80), { rough: true }),
@@ -176,12 +228,18 @@ export const MOVES = {
   "thigh-stretch": hold("Heel to bottom!", (m) => either((s) => m.knee(s) < 60 && m.knee(1 - s) > 155)),
 
   // Strength and Flex videos
-  posture: hold("Stand tall like royalty!", (m) => Math.abs(m.lean()) < 4 && mean(m.knee) > 165),
+  posture: hold("Stand tall like royalty!", checks(
+    keep((m) => Math.abs(m.lean()) < 5, "Stop leaning"),
+    keep((m) => mean(m.knee) > 160, "Straighten your legs"),
+  )),
   "standing-press-up": pressUp("Push-ups, but standing!"),
   squat: kneeBend("Squat!", 100, 160),
   "upper-back-stretch": hold(
     "Hug a giant beach ball!",
-    (m) => m.gap("wrist") < 0.3 && both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.35),
+    checks(
+      keep((m) => both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.35), "Hands at chest height"),
+      less((m) => m.gap("wrist"), 0.3, 1.2, "Hands closer together"),
+    ),
     { rough: true, first: { say: "HANDS IN FRONT", test: (m) => both((s) => Math.abs(m.above(m.p("wrist", s), m.p("shoulder", s))) < 0.35) } },
   ),
   "tricep-stretch": hold(
@@ -192,9 +250,12 @@ export const MOVES = {
   "wide-squat": reps(
     "Feet wide, squat!",
     [
-      (m) => m.gap("ankle") > 0.8,
-      (m) => m.gap("ankle") > 0.8 && mean(m.knee) < 120,
-      (m) => mean(m.knee) > 155,
+      checks(more((m) => m.gap("ankle"), 0.75, 0.3, "Feet wider")),
+      checks(
+        keep((m) => m.gap("ankle") > 0.65, "Feet wider"),
+        less((m) => mean(m.knee), 120, 172, "Squat lower"),
+      ),
+      checks(more((m) => mean(m.knee), 155, 120, "Stand up straight")),
     ],
   ),
   "pull-up": pullDown("Pull yourself up (bar imaginary)!", 0, { rough: true }),
@@ -276,26 +337,14 @@ export const HEAD_AND_SHOULDERS = ["neck-rotation", "neck-stretch", "upper-body-
 const seatedHands = (m, s) => m.rise(m.p("wrist", s), m.p("shoulder", s));
 
 export const SEATED_VARIANTS = {
-  "sideways-bend": reps(
-    "Lean like a palm tree!",
-    [(m, d, s) => m.shoulderTilt() * (s ? -1 : 1) > 12, (m) => Math.abs(m.shoulderTilt()) < 5],
-    { sides: true, alternate: true, say: ["LEAN {side}", "BACK TO MIDDLE"] },
-  ),
+  "sideways-bend": sideLean("shoulderTilt", 12, 5),
   posture: hold(
     "Tall like royalty!",
     (m) => Math.abs(m.shoulderTilt()) < 4 && Math.abs(m.headOffset()) < 0.12,
     { say: ["SIT TALL"] },
   ),
-  "biceps-curls": reps(
-    "Curl it up!",
-    [(m, d, s) => m.elbow(s) < 60 && m.armAngle(s) < 35, (m, d, s) => m.elbow(s) > 150 && m.armAngle(s) < 35],
-    { sides: true, alternate: true },
-  ),
-  "chest-stretch": hold(
-    "Open those arms wide!",
-    (m) => both((s) => m.armAngle(s) > 70 && m.armAngle(s) < 115 && m.elbow(s) > 140),
-    { first: { say: "ARMS WIDE", test: (m) => both((s) => m.armAngle(s) > 70 && m.armAngle(s) < 115) } },
-  ),
+  "biceps-curls": armCurl("armAngle"),
+  "chest-stretch": openArms("armAngle"),
   "upper-back-stretch": hold(
     "Hug a giant beach ball!",
     (m) => m.span("wrist") < 0.3 && both((s) => Math.abs(seatedHands(m, s)) < 0.35),

@@ -30,10 +30,11 @@ function angle3(a, b, c) {
  */
 export function readPose(screen, world = screen, minVisibility = 0.5) {
   const missing = new Set();
+  const visible = (index) => (screen[index]?.visibility ?? 0) >= pose.limit;
   const get = (list, name, side) => {
     const index = side === undefined ? IDX[name] : IDX[name][side];
     const point = list[index];
-    if (!point || (screen[index]?.visibility ?? 0) < minVisibility) missing.add(index);
+    if (!point || !visible(index)) missing.add(index);
     return point ?? { x: 0, y: 0, z: 0 };
   };
   const p = (name, side) => get(screen, name, side);
@@ -45,6 +46,9 @@ export function readPose(screen, world = screen, minVisibility = 0.5) {
 
   const pose = {
     missing,
+    limit: minVisibility, // a move may accept less certain joints
+    // Whether both joints of a pair can be seen, without noting them as missing.
+    sees: (name) => IDX[name].every(visible),
     p,
     torso,
     mid: midOf,

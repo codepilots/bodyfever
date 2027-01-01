@@ -52,6 +52,7 @@
           <button type="button" id="offer-no">NO, I’LL STEP BACK</button>
         </div>
 
+        <canvas id="closeup" width="360" height="360" hidden aria-hidden="true"></canvas>
         <section id="broadcast" hidden>
           <div id="show-controls">
             <button id="sound" type="button" aria-pressed="true">Sound on</button>
@@ -79,6 +80,7 @@
             <div id="mission"><span id="goal"></span><b id="score"></b></div>
             <progress id="meter" aria-label="Round progress" max="1"></progress>
           </div>
+          <div id="effort" hidden aria-hidden="true"><i></i></div>
           <div id="prompt"><strong id="cue" aria-live="polite"></strong><span id="detail"></span></div>
         </section>
         <div class="gate" id="gate">
