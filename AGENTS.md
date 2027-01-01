@@ -37,3 +37,35 @@ Built for **Build the future with the Gemini API: New Year Virtual Hackathon** (
 - Keep changes small and focused; run the app or tests before committing; do not commit `node_modules/`, build output, `.env*` (except `.env.example`), or downloaded model files.
 - When adding a dependency, add it to the README disclosure list and check its licence is permissive.
 - Before implementing a feature that changes the rules above, stop and ask — these constraints come from the hackathon's official rules and organiser clarifications.
+
+## Work tracking — one issue per change, commit when confirmed
+
+Judges must be able to identify what was built during the event, and we need a traceable record of which agent/model made each change. Work is tracked through GitHub issues:
+
+1. **Open an issue before starting.** Title states the goal (e.g. "Add squat detector", "Scaffold camera loop + PoseLandmarker"). Body uses this shape:
+
+   ```markdown
+   ## Goal
+   <one or two sentences>
+
+   ## Agreed changes
+   - [ ] <change agreed with the user>
+
+   ## Model
+   <provider/model used, e.g. anthropic/claude-opus-4.5>
+   ```
+
+2. **Track the session as it goes.** As each change is agreed with the user during the session, append a checklist item (or a comment) to the issue — including what was rejected, so the record shows the decisions, not just the final diff.
+3. **Commit when the work is confirmed.** Once the user confirms the change (or tests/smoke check pass and the change is complete), commit it to `master` and push. One logical change per commit/issue; if the work grows, open another issue rather than stuffing it into one.
+4. **Put the model in the commit.** Every agent commit ends with git trailers naming the model and agent, e.g.:
+
+   ```
+   Add squat detector (#4)
+
+   Model: anthropic/claude-opus-4.5
+   Agent: Claude Code
+   ```
+
+   Use the exact model identifier you are running as (not the model the project calls at runtime — Gemini's role in the app is unrelated to who wrote the code). Never invent a model name; if you don't know it, write `Model: unknown`.
+5. **Close the issue with the receipt.** After pushing, comment on the issue with the commit SHA (or close it from the commit with `Closes #4` in the commit message body) and tick off the agreed-changes checklist. An issue stays open until its work is committed and pushed.
+6. **Never push unconfirmed work.** Experimental or half-done changes stay uncommitted (or on a scratch branch) until the user confirms them.
