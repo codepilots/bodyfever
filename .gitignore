@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.venv/
+venv/
+
+# builds
+dist/
+build/
+.next/
+out/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# model / media caches
+.cache/
+*.task.tmp
