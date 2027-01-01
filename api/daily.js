@@ -10,7 +10,7 @@ const sensitive = /death|dead|dies\b|war\b|attack|kill|crash|shoot|flood|disaste
 const safe = s => typeof s === "string" && s.length > 3 && s.length <= 120 && !sensitive.test(s) && !/[<>]/.test(s);
 
 async function read(url, options = {}) {
-  const response = await fetch(url, {signal:AbortSignal.timeout(options.body ? 16000 : 4500),
+  const response = await fetch(url, {signal:AbortSignal.timeout(options.body ? 45000 : 4500),
     ...options, headers:{"User-Agent":"Bodyfever/1.0 (https://github.com/codepilots/bodyfever)",...options.headers}});
   if (!response.ok) throw Error("Upstream unavailable");
   return response.json();

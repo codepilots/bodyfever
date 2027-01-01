@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env scripts/serve-https.mjs --localhost",
     "start:https": "node --env-file-if-exists=.env scripts/serve-https.mjs",
+    "start:op": "op run --env-file=.env.op -- node scripts/serve-https.mjs --localhost",
+    "start:https:op": "op run --env-file=.env.op -- node scripts/serve-https.mjs",
     "deploy:tailnet": "tailscale serve --bg --https=8446 https+insecure://localhost:8443 && node scripts/serve-https.mjs",
     "deploy:tailnet:off": "tailscale serve --https=8446 off",
     "test": "node --test tests/"
