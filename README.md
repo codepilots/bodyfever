@@ -28,10 +28,10 @@ Avoid-list framing: pitch it as a **game** ("WarioWare-style microgame collectio
 
 ## Run locally
 
-No build step — plain ES modules served statically. Camera access requires `https://` or `http://localhost`.
+No build step — ES modules and a Node.js 22.13+ server. Camera access requires `https://` or `http://localhost`.
 
 ```bash
-npm start          # python3 -m http.server 8000
+npm start          # Node.js local server on port 8000
 # open http://localhost:8000 and press START CAMERA
 npm test           # unit tests for the detectors (node --test)
 npm run start:https  # self-signed HTTPS on port 8443, for testing from another device
@@ -54,3 +54,11 @@ See [CREDITS.md](CREDITS.md) for third-party libraries, models and data sources 
 ## Licence
 
 MIT — see [LICENSE](LICENSE). Bundled third-party assets keep their own licences: MediaPipe (`@mediapipe/tasks-vision`, Apache-2.0), pose models (Apache-2.0). News text from Wikipedia is CC BY-SA 4.0 and is summarised/attributed, not redistributed.
+
+## Daily edition
+
+Copy `.env.example` to `.env` and set `GEMINI_API_KEY` locally or configure that variable on the server. Keep it out of browser code. Serve the Node function at `GET /api/daily` alongside the static client. Both local start commands include it.
+
+Gemini 3.6 Flash directs five games at runtime. The server supplies filtered Wikipedia Current events snippets and recent Wikimedia pageview titles. Gemini chooses a source label, news theme, compatible rule and move, speed and target for each game. The server validates the entire selection, rejects repeats and joins it to local characters, props and outcomes. No camera data is sent. Editions are cached per process by UTC day. Missing keys, unavailable feeds or rejected responses produce a labelled rotating local edition.
+
+The proposal catalogue is separate from the playable subset. Pass the JSON files keyed by filename without extension to `proposal(data, exerciseId, themeId)` in `src/catalogue.js` to expand any of the 2,550 original pitches. The playable combinations are in `data/minigames.json`.
