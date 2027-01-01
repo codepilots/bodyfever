@@ -72,6 +72,7 @@ Topics: ${JSON.stringify(headlines)}`;
   const result=await read("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",{
     method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
     body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{
+      thinkingConfig:{thinkingBudget:0},
       responseMimeType:"application/json",responseJsonSchema:{type:"array",minItems:5,maxItems:5,
         items:{type:"object",properties,required:Object.keys(properties)}}}}),
   });
