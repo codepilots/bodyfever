@@ -1,0 +1,39 @@
+# Bodyfever — Agent Guide
+
+WarioWare-style webcam fitness microgames generated from today's news with the Gemini API.
+
+Read this file before changing anything. `README.md` has the project brief; the rules below are non-negotiable because this repo is a public hackathon entry.
+
+## Hackathon rules (non-negotiable)
+
+Built for **Build the future with the Gemini API: New Year Virtual Hackathon** (Google DeepMind × Cerebral Valley).
+
+- **Build window:** 2026-12-31 09:00 PT → 2027-01-10 23:59 PT (2027-01-11 07:59 UTC). The core project must be original work created in this window. Do not import pre-existing projects, code or assets.
+- **Runtime Gemini API — the one hard rule:** the running app must call the Gemini API at runtime with a Gemini API key, and Gemini must be fundamental to how the app works. Using Gemini only as a coding assistant does not qualify. Other local models (e.g. MediaPipe for pose) are allowed alongside; disclose them in the write-up.
+- **No keys in the browser or in git:** never commit an API key, and never put a Gemini API key in public browser code. All Gemini calls go through a server-side endpoint (serverless function) that reads `GEMINI_API_KEY` from the environment. Commit `.env.example` with variable names only; never log keys or full error payloads.
+- **Public repo, public app:** everything committed is world-readable on GitHub. Do not commit personal data, private notes, local absolute paths (`/home/...`), or internal hostnames.
+- **Live app URL:** must be public, no paywall, stay live through judging (2027-01-11 → 2027-01-15), and be testable immediately by a judge with only a browser and a webcam — no install, no judge-supplied API key.
+- **Positioning:** describe it as a **game** ("WarioWare-style microgame collection controlled by body movement"). Never pitch or describe it as a sports analyser, fitness coach, form checker, image analyser, or anything giving health/medical advice — those are on the hackathon's "Projects to Avoid" list.
+- **Disclosure:** the README/write-up must list every third-party library, model and data source we depend on and what role Gemini plays.
+
+## Data sources and licences
+
+- **News topics:** Wikipedia `Portal:Current events` (CC BY-SA 4.0) and the Wikimedia pageviews top list (CC0). Attribute in the app footer and README: "Wikipedia contributors, CC BY-SA 4.0".
+- Do not scrape news websites. Do not use NewsAPI.org (its free tier forbids production/public use). If GDELT is ever added, throttle to at least 5 s between calls and cite "Data from the GDELT Project (www.gdeltproject.org)".
+- **Our code:** MIT (see `LICENSE`). Third-party libraries must be permissively licensed (MIT/Apache-2.0/BSD). Do not copy code or assets we do not have rights to.
+
+## Technical rules
+
+- **Pose tracking:** MediaPipe Pose Landmarker via `@mediapipe/tasks-vision`, pinned to an exact version in both the bundle URL and the `wasm/` URL (currently `1.5.0`, Apache-2.0). Models: `pose_landmarker_lite.task` / `pose_landmarker_full.task` (Apache-2.0). Run the webcam loop with `requestAnimationFrame` + `detectForVideo(video, timestamp)`; try the GPU delegate and fall back to CPU.
+- **Exercise detectors:** joint-angle measurements with hysteresis state machines and a visibility gate (e.g. `visibility > 0.5`). Never count a rep from a single frame. Key landmarks: shoulders 11/12, elbows 13/14, wrists 15/16, hips 23/24, knees 25/26, ankles 27/28. Squat = hip–knee–ankle angle; star jump = hip–shoulder–elbow angle; punch = fast wrist extension + elbow straightening, alternating sides.
+- **Microgame generation:** Gemini fills parameterised templates against a fixed JSON schema (theme, speed, target, rule, label). Validate the response, fall back to default parameters on any failure. Never execute model-generated code.
+- **Gemini calls:** server-side only (API route / serverless function); the client calls our own endpoint, never Google directly with a key.
+- **Camera UX:** HTTPS only; handle `getUserMedia` denial with a visible message and retry button; show a clear "click to start" gate so the judge's first interaction is deliberate. Every screen must have a readable state when the camera is blocked or no person is detected.
+- **Game feel:** each microgame 5–15 s, one clear verb per game, fail states are funny not punishing. The player must be able to tell what to do within a second of the game starting.
+
+## Repo conventions
+
+- Branch: `master`. Commits are authored as `Autumn Thomson <6145928+codepilots@users.noreply.github.com>` (repo-local git config). Do not change the identity or rewrite pushed history; never force-push `master`.
+- Keep changes small and focused; run the app or tests before committing; do not commit `node_modules/`, build output, `.env*` (except `.env.example`), or downloaded model files.
+- When adding a dependency, add it to the README disclosure list and check its licence is permissive.
+- Before implementing a feature that changes the rules above, stop and ask — these constraints come from the hackathon's official rules and organiser clarifications.
