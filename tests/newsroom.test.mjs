@@ -40,7 +40,7 @@ test("every shipped drawing is valid, previews as a PNG, and can be found",async
     const png=preview(item.art,item.type,1);
     assert.equal(png.toString("latin1",1,4),"PNG");
     assert.equal(png.readUInt32BE(29),crc32(png.subarray(12,29)));
-    assert.ok(library.search(item.type,item.name).some(i=>i.id===item.id));
+    assert.equal(library.search(item.type,item.name,30).some(i=>i.id===item.id),!item.replaced,item.id);
   }
   assert.deepEqual(library.search("prop","zzz"),[]);
 });

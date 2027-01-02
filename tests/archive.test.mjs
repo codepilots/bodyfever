@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,rm,writeFile} from "node:fs/promises";
+import {mkdtemp,rm,writeFile,readFile,mkdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {fillers,pastShows,readShow,fileName} from "../api/archive.js";
 import {cachedProgramme,narrate,pastShow,programme} from "../api/daily.js";
 import {desk} from "../api/newsroom.js";
+import {makeItem,openLibrary} from "../api/library.js";
+import {checkArt} from "../src/art.js";
 const noPaper=async()=>{ throw Error("No paper in tests"); };
 
 const art={sky:"navy"};
@@ -30,6 +32,39 @@ test("past shows are listed newest first, without today, damaged files or retire
   assert.deepEqual((await pastShows("2027-01-01",dir)).map(s=>s.day+" "+s.feed),["2026-12-31 mixed","2026-12-30 sport"]);
   for(const day of ["../2026-12-31","2026-12-31.json",null,"2026-1-1"]) assert.equal(await readShow(day,"mixed",dir),null);
   assert.equal(await readShow("2026-12-31","../mixed",dir),null);
+});
+
+test("a retired drawing is refreshed in a replay without altering the archived file",async t=>{
+  const drawing=color=>checkArt({shapes:Array.from({length:4},(_,i)=>({kind:"rect",color,points:[10+i*5,10+i*5,20,25]}))},"prop");
+  const old=makeItem("prop","Review cube",["cube"],drawing("pink"));
+  const replacement=makeItem("prop","Review cube",["cube"],drawing("gold"),"gemini-helium");
+  const different=makeItem("prop","Review cube",["cube"],drawing("navy"));
+  const saved=show("2027-01-01","mixed");
+  saved.games[0].prop={name:old.name,art:old.art};
+  saved.games[0].big={miss:{scene:"bury",extra:{name:old.name,art:old.art}}};
+  saved.games[1].prop={name:different.name,art:different.art};
+  const dir=await folder(t,saved), libraryDir=new URL("library/",dir);
+  await mkdir(libraryDir);
+  for(const item of [{...old,replaced:true,replacedBy:replacement.id},replacement,different]){
+    await writeFile(new URL(item.id+".json",libraryDir),JSON.stringify(item));
+  }
+  const library=await openLibrary({dir:libraryDir});
+  assert.ok(!library.search("prop","Review cube").some(item=>item.id===old.id));
+  assert.ok(library.search("prop","Review cube").some(item=>item.id===replacement.id));
+  const replay=await readShow(saved.day,saved.feed,dir);
+  assert.deepEqual(replay.games[0].prop.art,library.get(replacement.id).art);
+  assert.deepEqual(replay.games[0].big.miss.extra.art,library.get(replacement.id).art);
+  assert.deepEqual(replay.games[1].prop.art,different.art);
+  assert.equal(replay.games[0].prop.name,old.name);
+  assert.deepEqual(JSON.parse(await readFile(new URL(fileName(saved.day,saved.feed),dir),"utf8")),saved);
+  // A public deployment may still have the original cached file after its
+  // shipped library has been updated. The retirement must survive the merge.
+  const seed=new URL("seed.json",dir);
+  await writeFile(seed,JSON.stringify([{...old,replaced:true,replacedBy:replacement.id},replacement]));
+  await writeFile(new URL(old.id+".json",libraryDir),JSON.stringify(old));
+  const deployed=await openLibrary({dir:libraryDir,seed});
+  assert.equal(deployed.get(old.id).replaced,true);
+  assert.deepEqual((await readShow(saved.day,saved.feed,dir,deployed)).games[0].prop.art,deployed.get(replacement.id).art);
 });
 
 test("fillers prefer the same feed, never clash, and are not refilled from fillers",()=>{

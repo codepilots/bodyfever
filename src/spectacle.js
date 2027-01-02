@@ -177,11 +177,36 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
     }
   }
   const puff=(x,y,r,alpha)=>{ c.globalAlpha=alpha; dot(x,y,r,"#d9d3ea",.8); c.globalAlpha=1; };
-  const glove=(x,y,angle)=>at(x,y,angle,()=>{
-    box(-2.5,0,5,26,gold,2.4);
-    for(let i=-1;i<2;i++) at(0,-1,i*.35,()=>box(-1.5,-9,3,9,milk,1.5));
-    dot(0,0,4.6,milk);
+  // A cuff and a single continuous gloved-hand silhouette. The fingers and thumb
+  // move together around the wrist while the sleeve stays behind the pile.
+  const sleeve=(x,y,side)=>at(x,y,side*.12,()=>{
+    box(-3.1,0,6.2,29,gold,2.5,1.1);
+    box(1.2,2,1.5,24,orange,.7,0);
   });
+  const glove=(x,y,angle,side)=>at(x,y,angle,()=>{
+    c.beginPath();
+    c.moveTo(-3.4,.4);
+    c.bezierCurveTo(-4.5,-1.6,-4.9,-3.7,-5.5,-5.4);
+    c.bezierCurveTo(-6.4,-7.3,-9,-7.2,-8.5,-9.1);
+    c.bezierCurveTo(-8,-11,-5.7,-10.4,-4.2,-8.8);
+    // Index, middle, ring and little finger, with rounded tips and short valleys.
+    c.lineTo(-4.2,-14.3); c.quadraticCurveTo(-4.2,-16.8,-2.6,-16.8);
+    c.quadraticCurveTo(-.8,-16.8,-.8,-14.5); c.lineTo(-.8,-11.4);
+    c.lineTo(-.4,-17); c.quadraticCurveTo(-.3,-19,1.4,-18.9);
+    c.quadraticCurveTo(3,-18.8,2.8,-16.6); c.lineTo(2.5,-11.4);
+    c.lineTo(3.2,-15.2); c.quadraticCurveTo(3.7,-17.1,5.2,-16.5);
+    c.quadraticCurveTo(6.6,-15.9,6,-13.9); c.lineTo(5.2,-10.2);
+    c.lineTo(6.3,-12.2); c.quadraticCurveTo(7.3,-13.9,8.5,-12.7);
+    c.quadraticCurveTo(9.5,-11.6,8.5,-9.5); c.lineTo(6.2,-4.5);
+    c.quadraticCurveTo(5.3,-1.5,3.5,.4); c.closePath(); shape(milk,1.1);
+    // Soft folds on the palm, and a continuous cuff around the wrist.
+    stroke([[-3.6,-7.9],[-2,-6.2],[-2.2,-4.4]],"#b5a8c5",.65);
+    stroke([[.2,-9.1],[.4,-6.5]],"#b5a8c5",.55);
+    stroke([[2.7,-9.1],[2.7,-6.8]],"#b5a8c5",.55);
+    stroke([[-2.8,-14.9],[-2.8,-12.7]],"#ffffff",.9);
+    box(-3.9,-.6,7.8,3.9,blue,1.2,1);
+    box(-2.8,.1,5.6,.9,milk,.4,0);
+  },side,1);
 
   const hero=()=>Math.min(W*.86,66);
   const WINS={
@@ -282,14 +307,16 @@ export function createSpectacle(canvas,avatar,{fixed=false,shown=()=>avatar.clos
     bury(t){
       player(4,70);
       const size=Math.min(W*.3,25), across=Math.max(4,Math.round(W/(size*.55))), rows=5;
+      const up=back(part(t,1.35,1.6));
+      const hands=t>1.35?[-1,1].map(side=>({side,x:W/2+side*Math.min(13,W*.18),y:mix(60,29,up)})):[];
+      for(const {x,y,side} of hands) sleeve(x,y,side);
       for(let n=0;n<across*rows;n++){
         const row=Math.floor(n/across), i=n%across, land=.15+row*.2+noise(n)*.18, q=part(t,land-.25,land);
         // Piled highest in the middle, where the player is.
         const mound=Math.sin(Math.PI*(i+.5)/across);
         if(q>0) prop((i+.5+(row%2?.4:0))*W/across,mix(-30,74-row*size*.44*mound,q*q),size,(noise(n+5)-.5)*1.6);
       }
-      const up=back(part(t,1.35,1.6));
-      if(t>1.35) for(const s of [-1,1]) glove(W/2+s*9,mix(60,16,up),s*.25+Math.sin(t*11)*.3);
+      for(const {x,y,side} of hands) glove(x,y,side*.13+Math.sin(t*9+side*.65)*.25,side);
     },
     deflate(t){
       player(4,70);

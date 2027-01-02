@@ -5,17 +5,30 @@ import {createHash} from "node:crypto";
 import {readFile,readdir} from "node:fs/promises";
 import {newsFeed} from "../src/news-feeds.js";
 import recipes from "../data/minigames.json" with {type:"json"};
+import {openLibrary} from "./library.js";
 
 export const cacheDir=new URL("../.cache/",import.meta.url);
 export const fileName=(day,feed)=>`daily-${day}${feed==="mixed"?"":"-"+feed}.json`;
 
 /** A saved show, or null if there isn't one that can still be played. */
-export async function readShow(day,feed,dir=cacheDir) {
+export async function readShow(day,feed,dir=cacheDir,library) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || newsFeed(feed)!==feed) return null;
   try {
     const show=JSON.parse(await readFile(new URL(fileName(day,feed),dir),"utf8"));
     const playable=show.version===2 && show.day===day && (show.feed ?? "mixed")===feed && show.live && show.games?.length===5;
-    return playable?{...show,feed}:null;
+    if(!playable) return null;
+    library??=await openLibrary({dir:new URL("library/",dir)});
+    // Keep the archive file exactly as it was first played. Explicitly retired
+    // drawings get a visual refresh when the edition is served.
+    const games=show.games.map(game=>{
+      const big=game.big && {...game.big};
+      for(const side of ["win","miss"]) if(big?.[side]?.extra){
+        big[side]={...big[side],extra:library.resolve("prop",big[side].extra)};
+      }
+      return {...game,...(game.prop && {prop:library.resolve("prop",game.prop)}),
+        ...(game.backdrop && {backdrop:library.resolve("backdrop",game.backdrop)}),...(big && {big})};
+    });
+    return {...show,feed,games,...(show.press && {press:library.resolve("backdrop",show.press)})};
   } catch { return null; }
 }
 
@@ -28,7 +41,8 @@ export async function pastShows(before,dir=cacheDir) {
   try { names=await readdir(dir); } catch { /* Nothing saved yet. */ }
   const found=names.map(name=>name.match(/^daily-(\d{4}-\d{2}-\d{2})(?:-([a-z]+))?\.json$/))
     .filter(m=>m && m[1]<before).sort((a,b)=>b[1].localeCompare(a[1]) || a[0].localeCompare(b[0]));
-  const shows=await Promise.all(found.slice(0,120).map(([,day,feed="mixed"])=>readShow(day,feed,dir)));
+  const library=await openLibrary({dir:new URL("library/",dir)});
+  const shows=await Promise.all(found.slice(0,120).map(([,day,feed="mixed"])=>readShow(day,feed,dir,library)));
   return shows.filter(show=>show?.games.every(current));
 }
 

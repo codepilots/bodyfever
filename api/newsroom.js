@@ -152,6 +152,7 @@ export function desk({headlines,library,artist,size=GAMES}) {
   const find=(id,type)=>{
     const item=drawn.get(id) ?? library.get(id);
     if(!item || item.type!==type) throw Error(`No ${type} has the id "${String(id).slice(0,60)}".`);
+    if(item.replaced) throw Error("That drawing has been replaced. Search the library again.");
     return item;
   };
   const actions={

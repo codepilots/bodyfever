@@ -100,7 +100,7 @@ function local(day,library,feed) {
   const offset=Math.floor(Date.parse(day)/86400000)+5*Object.keys(NEWS_FEEDS).indexOf(feed);
   const punchProps=library.all("prop").filter(item=>!item.replaced && ["sponge","corkboard","orange basketball","traffic cone"].includes(item.name));
   const defaults=punchProps.length?localGames:localGames.filter(rule=>rule!=="punch/punch");
-  const pick=(type,i)=>{ const good=library.all(type).filter(item=>item.by), all=good.length>=5?good:library.all(type); return all[(offset+i)%all.length]; };
+  const pick=(type,i)=>{ const active=library.all(type).filter(item=>!item.replaced), good=active.filter(item=>item.by), all=good.length>=5?good:active; return all[(offset+i)%all.length]; };
   const games=Array.from({length:5},(_,i)=>{
     const [key,move]=defaults[(offset+i)%defaults.length].split("/");
     return {key,move,prop:pick("prop",i),backdrop:pick("backdrop",i)};
